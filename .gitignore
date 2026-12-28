@@ -1,0 +1,10 @@
+.build/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.xcuserstate
+xcuserdata/
+recordings/
+transcripts/
+logs/
