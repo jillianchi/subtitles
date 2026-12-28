@@ -1,60 +1,77 @@
-# Native Mac interface — lesson 1
+# Conversation Companion — audio capture lesson
 
-This is a **text playback simulation**, not a working translation service. It
-uses three authored Mandarin/English caption pairs, delivered on a timer. It
-does not access your .env, network, microphone, screen, Zoom, or meeting data.
+The app now has a **real audio test** and a separate **text simulation** tab.
+The real test captures selected-application audio and displays its level. It
+does not yet transcribe or translate. The text tab still uses authored captions
+on a timer; those captions are unrelated to captured audio.
 
 ## Build and open
 
-The development Mac has Xcode installed; its editor does not have to be open.
-The test Mac needs compatible Apple developer tools too. From this directory:
+Requires macOS 14 or later and compatible Apple developer tools. Xcode's editor
+does not have to be open. Close the previous version before updating:
 
 ```sh
+git pull --ff-only
 bash build.sh
 open ".build/Conversation Companion.app"
 ```
 
-The first compilation may take a while to create its local module cache. No
-dependencies are downloaded. The app stays inside this project; it is not
-installed into Applications. If device management blocks launch, retain the
-error for diagnosis; do not disable controls or strip quarantine attributes.
+No dependencies are downloaded. The app stays in this project's `.build`
+directory. If device management blocks launch, retain the error for diagnosis;
+do not disable controls or strip quarantine attributes.
 
-## What to try
+## Test on your personal Mac with public audio
 
-1. Click **Play sample**. The English and Mandarin text update before the whole
-   sample is available. The early text is labelled provisional.
-2. Click **Stop sample** partway through. It must remain incomplete instead of
-   being silently marked settled. Click Play again to restart.
-3. Click **Reset** to return to the starting state.
-4. Optionally enable **Keep on top** and switch to another app. This changes
-   window placement only; it grants no access to that other app.
+1. Open a public YouTube video in Safari, Chrome or another browser. Keep the
+   browser open, the video playing and its player/tab unmuted.
+2. In **Real audio test**, click **Load / refresh apps**. macOS may ask for
+   capture access. Grant it to Conversation Companion on this test Mac. The
+   setting is under **System Settings → Privacy & Security → Screen & System
+   Audio Recording** (wording varies by macOS). Quit and reopen if macOS requests
+   it, then load apps again.
+3. Select the browser, then click **Start audio meter**. The buffer count should
+   increase and the level should vary while sound plays.
+4. Pause the video. The level should drop; resume it and the level should rise.
+   Buffers can continue during silence, so a count alone does not prove speech
+   was captured. This test works with any spoken language or music.
+5. Click **Stop capture**. The count should stop increasing. Closing the last
+   app window or quitting also ends capture.
 
-All translations are prewritten and their accuracy is not being evaluated here.
-The 1.2-second timer is artificial: it establishes no real-world latency claim.
-“Settled sample” means the authored sample ended, not verified translation.
+Capture is scoped to an **application**, potentially all its tabs/windows. It
+does not isolate one YouTube tab. Use a browser with only public test playback.
+No microphone input, screen image output, audio recording to disk, network calls,
+credentials or model API charges are involved. Apple uses a display-based
+capture API and permission even though this app registers only audio output.
+Raw samples are used briefly in memory to calculate their level and discarded.
+
+## Understand the result
+
+The meter shows dBFS: a digital audio level where 0 is full scale. This display
+has a -60 dB floor. A moving meter proves an audio signal reaches our app; it
+does not prove that words can be recognized or translated accurately.
+
+- **Cannot list apps / permission error:** check the permission above and reopen
+  the app if needed. Building a new unsigned version may require permission again.
+- **Browser missing:** open a visible browser window, then refresh the list.
+- **Zero buffers:** check the selected app, permissions and playback. Try a
+  different public video or browser and report which one you used.
+- **Buffers increase but meter stays at the floor:** check mute settings and
+  playback. Silence and protected content can produce no useful signal.
+- **Unsupported sample format:** report the message; the meter currently expects
+  the 32-bit floating-point PCM supplied by ScreenCaptureKit.
 
 ## Read the code
 
-`Sources/TranslationDemo.swift` has three parts:
+- `Sources/AudioCapture.swift`: app selection, explicit start/stop, audio-only
+  stream output, RMS level calculation and the real test UI. The audio queue
+  processes samples away from the UI. Only level/count updates reach the main
+  actor, about ten times a second.
+- `Sources/TranslationDemo.swift`: the original authored text simulation and the
+  app's two-tab window. Its 1.2-second pacing is artificial, not translation latency.
+- `build.sh`: compiles Swift and bundles the app using Apple's installed tools.
 
-* `CaptionFrame`: the data that arrives at each simulated update.
-* `CaptionPlayback`: state and cancellable asynchronous playback. It updates
-  UI state on the main actor (the execution context for interface changes).
-* `ContentView`: SwiftUI describes what to display for the current state.
-
-`build.sh` invokes the Swift compiler supplied by Xcode and creates a `.app`
-bundle. `Info.plist` supplies its application metadata. SwiftUI and AppKit ship
-with Apple's platform; there are no additional packages.
-
-The lesson is how an application displays incremental results without freezing
-the interface. An actual service could later supply caption events, but capture,
-streaming speech recognition, translation, uncertainty, cancellation and latency
-measurement still need implementation and separate testing.
-
-## Current boundary
-
-Model integration must use a service and credentials appropriate to the runtime
-environment. Verify speech capabilities and capture/privacy requirements before
-real meeting use. This sample requires none of those permissions. Outgoing
-responses will remain reviewable drafts, not automatically sent messages or
-speech. See `DEVELOPMENT.md` for goals and the two-Mac workflow.
+The next lesson connects arriving audio to speech recognition. We must verify
+progressive audio-input support separately: streaming generated text does not
+establish streaming audio-input support. See `DEVELOPMENT.md` for the goal and
+two-Mac workflow. Real meeting use requires appropriate authorization and data
+handling; outgoing replies remain a future, user-reviewed feature.

@@ -13,7 +13,10 @@ xcrun swiftc \
   -module-cache-path "$build_dir/module-cache" \
   -framework SwiftUI \
   -framework AppKit \
-  "$translator_dir/Sources/TranslationDemo.swift" \
+  -framework ScreenCaptureKit \
+  -framework CoreMedia \
+  -framework AudioToolbox \
+  "$translator_dir"/Sources/*.swift \
   -o "$app_dir/Contents/MacOS/ConversationCompanion"
 
 cp "$translator_dir/Info.plist" "$app_dir/Contents/Info.plist"

@@ -13,10 +13,15 @@ clearly distinguished from stabilized text.
 
 ## Current implementation
 
-The SwiftUI app only replays authored text using a timer. It demonstrates a
-native panel and cancellable incremental updates. It does not capture audio or
-screens, transcribe, translate, connect to a model, or measure real latency.
-The app compiled on the development machine; user testing is still pending.
+The user built and opened the text simulation on the personal test Mac.
+The next version adds selected-application audio capture with an audio-level
+meter and buffer counter. It uses ScreenCaptureKit, registers only audio output,
+and makes no microphone, disk-recording or network/model calls. The separate
+text tab remains an authored simulation, unrelated to the real audio.
+
+Source is built on the development machine without starting capture there.
+Runtime capture and permission behavior must be checked on the personal test
+Mac. No real transcription, translation or latency measurement exists yet.
 
 ## Learn one step at a time
 
@@ -49,15 +54,15 @@ open ".build/Conversation Companion.app"
 merging them. Initially, edit on the development Mac and test on the other Mac.
 Git moves code; it does not remotely execute, install or observe the test app.
 
-The test Mac needs Xcode or compatible Apple developer tools and SDKs. Its setup
-has not been verified. Report errors and expected/actual behavior to the coding
+The test Mac needs Xcode or compatible Apple developer tools and SDKs. The user
+has verified building and opening the text demo. Report errors and expected/actual behavior to the coding
 session without sharing secrets or private meeting content.
 
 ## Next technical steps
 
-1. Verify build and launch on the test Mac.
-2. Implement explicit selection and capture of browser audio, beginning with
-   public, nonconfidential playback and no automatic recording to disk.
+1. Verify the real audio meter on the test Mac, using public browser playback.
+2. Confirm pause/resume changes the meter and Stop ends buffer updates. Capture
+   covers the selected app, potentially all its tabs, rather than one video tab.
 3. Verify a service supports progressively arriving audio; streaming generated
    text is not evidence of streaming audio input support.
 4. Display rolling translation and measure phrase-to-caption delay, revisions,

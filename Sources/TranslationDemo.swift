@@ -142,7 +142,7 @@ struct ContentView: View {
                     }
             }
 
-            Text("Authored text, replayed locally. No microphone, screen capture, AI requests or recording. Updates use an artificial timer, not measured translation latency.")
+            Text("These captions are authored text on an artificial timer, unrelated to captured audio or AI. Audio capture started in the other tab continues until you stop it there or quit the app.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -163,11 +163,24 @@ struct ContentView: View {
 
 @main
 struct TranslationDemoApp: App {
+    @NSApplicationDelegateAdaptor(AppLifecycle.self) private var lifecycle
+
     var body: some Scene {
-        WindowGroup("Conversation Companion — Text Demo") {
-            ContentView()
+        WindowGroup("Conversation Companion — Audio Test") {
+            TabView {
+                AudioCaptureView()
+                    .tabItem { Label("Real audio test", systemImage: "waveform") }
+                ContentView()
+                    .tabItem { Label("Text simulation", systemImage: "text.bubble") }
+            }
         }
-        .defaultSize(width: 700, height: 600)
+        .defaultSize(width: 760, height: 650)
         .windowResizability(.contentMinSize)
     }
+}
+
+// Closing the last window exits the process, including any pending capture start.
+@MainActor
+final class AppLifecycle: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
