@@ -292,19 +292,13 @@ struct AudioCaptureView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Conversation Companion").font(.title2.bold())
-                Spacer()
-                Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            HStack {
                 Picker("Audio source", selection: $capture.selectedPID) {
                     Text("Choose an app").tag(Int32(0))
                     ForEach(capture.applications, id: \.processID) { app in
-                        Text("\(app.applicationName) (\(app.processID))").tag(app.processID)
+                        Text(app.applicationName).tag(app.processID)
                     }
                 }.disabled(capture.isBusy || capture.isCapturing)
-                Button("Load / refresh apps") { Task { await capture.loadApplications() } }
+                Button("Refresh apps", systemImage: "arrow.clockwise") { Task { await capture.loadApplications() } }
                     .disabled(capture.isBusy || capture.isCapturing)
             }
             if capture.needsCapturePermission {
@@ -318,7 +312,7 @@ struct AudioCaptureView: View {
                            translation: capture.translation, rolling: capture.rolling)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(16).frame(minWidth: 700, minHeight: 700)
+        .padding(24)
     }
 }
 
@@ -329,81 +323,117 @@ struct SpeechTestView: View {
     @ObservedObject var translation: TextTranslation
     @ObservedObject var rolling: RollingTranslation
     @State private var confirmUpload = false
+    @State private var showInspector = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Button(capture.isCapturing && !transcription.isConnected && !transcription.isConnecting
-                    ? "Start another test…" : "Start transcription…") { confirmUpload = true }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(capture.isBusy || transcription.isConnected || transcription.isConnecting || capture.selectedPID == 0)
-                Button("Disconnect AI") { capture.disconnectAI() }
-                    .disabled(!transcription.isConnected && !transcription.isConnecting && !translation.isRequesting)
-                Button("Stop capture") { Task { await capture.stop() } }
-                    .disabled(capture.isBusy || !capture.isCapturing)
-                Spacer()
-                Text(transcription.isConnected ? "AI ON · BILLING ACTIVE" : (transcription.isConnecting ? "CONNECTING" : (translation.isRequesting ? "TRANSLATING" : "AI DISCONNECTED")))
-                    .font(.caption.bold()).foregroundStyle(transcription.isConnected ? .orange : .secondary)
-            }
-            HStack {
-                Toggle("Automatic English", isOn: Binding(get: { rolling.isEnabled }, set: { rolling.setEnabled($0) }))
-                    .toggleStyle(.checkbox)
-                Spacer()
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(transcription.sessionEndsAt.map {
-                        "\(max(0, Int(ceil($0.timeIntervalSince(context.date)))))s left · includes silence"
-                    } ?? "60-second test")
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Button(capture.isCapturing && !transcription.isConnected && !transcription.isConnecting
+                        ? "Start another session…" : "Start session…") { confirmUpload = true }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(capture.isBusy || transcription.isConnected || transcription.isConnecting || capture.selectedPID == 0)
+                    Button("Stop AI", systemImage: "stop.fill") { capture.disconnectAI() }
+                        .disabled(!transcription.isConnected && !transcription.isConnecting && !translation.isRequesting)
+                    Button("Stop capture") { Task { await capture.stop() } }
+                        .disabled(capture.isBusy || !capture.isCapturing)
+                    Spacer()
+                    Text(transcription.isConnected ? "LIVE · CHARGES APPLY" : (transcription.isConnecting ? "CONNECTING" : (translation.isRequesting ? "TRANSLATING" : "READY")))
+                        .font(.caption.bold()).foregroundStyle(transcription.isConnected ? .orange : .secondary)
                 }
-            }.font(.callout)
-            Text(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                .frame(height: 18, alignment: .leading)
-            DisclosureGroup("Timing check · Mandarin delay") {
-                SpeechTimingView(transcription: transcription, translation: translation)
-            }.font(.caption)
-            DisclosureGroup("Audio settings & diagnostics") {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Toggle("Experimental speaker labels · v3", isOn: $transcription.speakerLabels)
-                            .toggleStyle(.checkbox)
-                            .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
-                        Text("Play a public Mandarin video in the selected app. Capture may include all its tabs/windows. No microphone, screen image output or recording to disk.")
-                        Text("\(transcription.speakerLabels ? "Scribe v3 Live · experimental voice labels" : "Scribe v2 Realtime · no voice labels") via OpenRouter · Mandarin (zh)")
-                        Text("V2 is the baseline. V3 speaker labels may affect delay and remain experimental through OpenRouter. There is no automatic model fallback or retry.")
-                        Text(transcription.status).textSelection(.enabled)
-                        Text(capture.status).textSelection(.enabled)
-                        HStack {
-                            Text(capture.isCapturing ? "CAPTURING" : "NOT CAPTURING")
-                            ProgressView(value: (capture.decibels + 60) / 60).frame(width: 130)
-                                .accessibilityLabel("Audio level")
-                            Text(String(format: "%.0f dBFS", capture.decibels)).monospacedDigit()
-                            Button("Start local audio meter") { Task { await capture.start() } }
-                                .disabled(capture.isBusy || capture.isCapturing || capture.selectedPID == 0)
-                        }
-                        Text("Buffers: \(capture.buffers) · Audio chunks sent: \(transcription.chunksSent) · Partial changes: \(transcription.transcript.partialUpdates) · Commits: \(transcription.transcript.committedSegments)")
-                        Text("Commits with speaker metadata received: \(transcription.transcript.segments.filter(\.isDiarized).count)")
-                        if let seconds = transcription.firstTextAfterAudioSeconds {
-                            Text(String(format: "First text after first audio send: %.2fs", seconds))
-                        }
-                        if let last = transcription.lastTextReceivedAt {
-                            TimelineView(.periodic(from: .now, by: 1)) { context in
-                                Text("Last text event: \(Int(max(0, context.date.timeIntervalSince(last))))s ago")
-                            }
-                        }
-                        Text("Speech timing includes silence before playback and network/model delay; it is not word-to-caption latency. Speech billing includes silence while connected; text-token charges are additional. Changing views or reading history does not stop billing.")
-                        DisclosureGroup("Full Mandarin transcript") {
-                            Text(transcription.transcript.committed).textSelection(.enabled)
-                            Text(transcription.transcript.partial).foregroundStyle(.secondary).textSelection(.enabled)
-                            Text("The last partial remains provisional when stopped.")
-                        }
+                HStack {
+                    Toggle("Automatic English", isOn: Binding(get: { rolling.isEnabled }, set: { rolling.setEnabled($0) }))
+                        .toggleStyle(.checkbox)
+                    Spacer()
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(transcription.sessionEndsAt.map {
+                            "\(max(0, Int(ceil($0.timeIntervalSince(context.date)))))s left · includes silence"
+                        } ?? "60-second session")
+                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
-                    .font(.caption).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
-                }.frame(height: 180)
-            }.font(.caption)
+                }.font(.callout)
+                Text(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    .frame(height: 32, alignment: .topLeading)
+                    .help(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
+                HStack(spacing: 8) {
+                    Label("Mandarin → English", systemImage: "character.bubble")
+                    Text("·")
+                    Text("History clears with each new session")
+                    Spacer()
+                    Button("Inspector", systemImage: "slider.horizontal.3") { showInspector = true }
+                }.font(.caption).foregroundStyle(.secondary).padding(.vertical, 6)
+            }.padding(16)
+                .background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 14))
             TranslationTestView(translation: translation, rolling: rolling, transcript: transcription.transcript)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .sheet(isPresented: $showInspector) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Session inspector").font(.title2.bold())
+                        Text("Audio, timing and model details").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Done") { showInspector = false }.keyboardShortcut(.cancelAction)
+                }
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        DisclosureGroup("Timing check · Mandarin delay") {
+                            SpeechTimingView(transcription: transcription, translation: translation)
+                        }.font(.caption)
+                        DisclosureGroup("Audio settings & diagnostics") {
+                            Group {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Toggle("Experimental speaker labels · v3", isOn: $transcription.speakerLabels)
+                                        .toggleStyle(.checkbox)
+                                        .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
+                                    Text("Play a public Mandarin video in the selected app. Capture may include all its tabs/windows. No microphone, screen image output or recording to disk.")
+                                    Text("\(transcription.speakerLabels ? "Scribe v3 Live · experimental voice labels" : "Scribe v2 Realtime · no voice labels") via OpenRouter · Mandarin (zh)")
+                                    Text("V2 is the baseline. V3 speaker labels may affect delay and remain experimental through OpenRouter. There is no automatic model fallback or retry.")
+                                    Text(transcription.status).textSelection(.enabled)
+                                    Text(capture.status).textSelection(.enabled)
+                                    HStack {
+                                        Text(capture.isCapturing ? "CAPTURING" : "NOT CAPTURING")
+                                        ProgressView(value: (capture.decibels + 60) / 60).frame(width: 130)
+                                            .accessibilityLabel("Audio level")
+                                        Text(String(format: "%.0f dBFS", capture.decibels)).monospacedDigit()
+                                        Button("Start local audio meter") { Task { await capture.start() } }
+                                            .disabled(capture.isBusy || capture.isCapturing || capture.selectedPID == 0)
+                                    }
+                                    Text("Buffers: \(capture.buffers) · Audio chunks sent: \(transcription.chunksSent) · Partial changes: \(transcription.transcript.partialUpdates) · Commits: \(transcription.transcript.committedSegments)")
+                                    Text("Commits with speaker metadata received: \(transcription.transcript.segments.filter(\.isDiarized).count)")
+                                    if let seconds = transcription.firstTextAfterAudioSeconds {
+                                        Text(String(format: "First text after first audio send: %.2fs", seconds))
+                                    }
+                                    if let last = transcription.lastTextReceivedAt {
+                                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                                            Text("Last text event: \(Int(max(0, context.date.timeIntervalSince(last))))s ago")
+                                        }
+                                    }
+                                    Text("Speech timing includes silence before playback and network/model delay; it is not word-to-caption latency. Speech billing includes silence while connected; text-token charges are additional. Changing views or reading history does not stop billing.")
+                                    DisclosureGroup("Full Mandarin transcript") {
+                                        Text(transcription.transcript.committed).textSelection(.enabled)
+                                        Text(transcription.transcript.partial).foregroundStyle(.secondary).textSelection(.enabled)
+                                        Text("The last partial remains provisional when stopped.")
+                                    }
+                                }
+                                .font(.caption).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+                            }
+                        }.font(.caption)
+
+                        DisclosureGroup("Translation & manual tools") {
+                            TranslationTestView(translation: translation, rolling: rolling,
+                                transcript: transcription.transcript).diagnostics.padding(.top, 12)
+                        }
+                    }.padding(4)
+                }
+                Text("Inspecting does not pause audio, the session timer or billing.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }.padding(24).frame(width: 650, height: 640).tint(CompanionStyle.accent)
         }
         .alert("Send public browser audio?", isPresented: $confirmUpload) {
             Button("Cancel", role: .cancel) {}

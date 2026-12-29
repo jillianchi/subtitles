@@ -11,14 +11,14 @@ struct TranslationTestView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Conversation history").font(.headline)
+                Text("Conversation").font(.system(size: 18, weight: .semibold))
                 Spacer()
                 if isFollowing {
                     if rolling.history.pendingCount > 0 {
                         Text("\(rolling.history.pendingCount) awaiting English")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    Text("Following conversation").font(.caption).foregroundStyle(.secondary)
+                    Text("Following live").font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text("Reading history · live caption continues").font(.caption).foregroundStyle(.secondary)
                     Button("Jump to live") { jumpToLive() }.buttonStyle(.borderedProminent)
@@ -28,10 +28,8 @@ struct TranslationTestView: View {
                 translationActive: rolling.isSourceActive && rolling.isEnabled && rolling.attempts < RollingTranslationPolicy.limit,
                 jumpRequest: jumpRequest, onFollowingChanged: { isFollowing = $0 })
                 .frame(minHeight: 120, maxHeight: .infinity)
-                .background(Color.gray.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
-            DisclosureGroup("Translation diagnostics & manual tools") {
-                ScrollView { diagnostics.padding(.vertical, 8) }.frame(height: 160)
-            }.font(.caption)
+                .background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 16))
+
         }
         .onChange(of: rolling.isSourceActive) { _, active in
             if active { jumpToLive() }
@@ -43,7 +41,7 @@ struct TranslationTestView: View {
         jumpRequest += 1
     }
 
-    private var diagnostics: some View {
+    var diagnostics: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(rolling.status)
             Text(translation.status).textSelection(.enabled)
@@ -101,8 +99,16 @@ struct ConversationHistoryRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if entries.isEmpty {
-                Text("Speech and provisional English appear here as they arrive. LIVE entries can change before a provider commit.")
-                    .foregroundStyle(.secondary).padding(12)
+                VStack(spacing: 14) {
+                    Image(systemName: "text.bubble").font(.system(size: 34, weight: .light))
+                        .foregroundStyle(CompanionStyle.accent)
+                    Text("Make space for the conversation.").font(.title3.weight(.medium))
+                    Text("Choose an audio app above, then start a session.\nEnglish appears here as speech arrives.")
+                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text("Use floating captions to follow along beside your video.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity).padding(.vertical, 64)
+
             }
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 8) {
@@ -111,7 +117,8 @@ struct ConversationHistoryRows: View {
                             Text("Voice \(speaker) · experimental").bold()
                         }
                         Text((entry.translatedTurn ?? entry.turn).timeLabel).monospacedDigit().foregroundStyle(.secondary)
-                        Text(entry.turn.isProvisional ? "LIVE · MAY CHANGE" : "COMMITTED")
+                        Spacer()
+                        Text(entry.turn.isProvisional ? "Draft · may change" : "Speech segment")
                             .foregroundStyle(.secondary)
                     }.font(.caption)
                     if let english = entry.english {
@@ -128,8 +135,12 @@ struct ConversationHistoryRows: View {
                         Text(entry.translatedTurn?.source ?? entry.turn.source).textSelection(.enabled)
                     }.font(.caption).foregroundStyle(.secondary)
                 }
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.gray.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
+                .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                .background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.accent.opacity(entry.turn.isProvisional ? 0.3 : 0.7))
+                        .frame(width: 3).padding(.vertical, 18)
+                }
             }
         }.frame(maxWidth: .infinity, alignment: .topLeading)
     }
@@ -141,9 +152,8 @@ struct CaptionSectionsView: View {
     var body: some View {
         let sections = CaptionLayout.sections(english)
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(sections.enumerated()), id: \.offset) { index, section in
-                if index > 0 { Divider() }
-                Text(section).font(.title3).textSelection(.enabled)
+            ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                Text(section).font(.system(size: 17)).lineSpacing(5).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

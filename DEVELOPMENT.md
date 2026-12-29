@@ -1,3 +1,24 @@
+## Workspace refresh — v0.10.0
+
+User prioritizes a presentable demo and daily-use UI. The main window now has a
+branded header, conversation/fictional-preview navigation, grouped session
+controls, cleaner sentence cards and a dedicated inspector sheet. Floating
+captions retain equal-sized fixed phrase slots with quieter previous context,
+a divider and shorter labelled controls. Semantic native surfaces support
+light/dark appearance. No dependencies, capture, model or request-policy changes.
+Source app picker hides process IDs while retaining PID identity internally.
+Draft labels distinguish provisional wording; “Speech segment” avoids implying
+that a provider commit establishes translation correctness. Stop AI and capture
+remain separate and explicit. History still freezes on deliberate scrollback.
+
+Native build/signature verification, Swift offline checks, 14 Python tests,
+plist validation and whitespace checks pass. These validate compilation and
+pipeline regressions; visual
+layout, accessibility, permissions, full-screen overlay and live interaction
+must be reviewed on the personal Mac mini. First exercise: local preview at
+small/default window sizes, Hold/Resume, End preview, then a public-audio session.
+No model calls, keys, audio capture or GUI launch on the development Mac.
+
 # Project goals and learning workflow
 
 ## Goal

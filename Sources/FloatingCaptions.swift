@@ -124,7 +124,7 @@ struct FloatingCaptionView: View {
                             Text(captions.speechStatus)
                             Text(captions.englishStatus)
                             Text(captions.translationStatus)
-                            Text("The 60-second timer includes silence. If the test has ended, open History and choose Start another test. Restarting is explicit and may incur charges.")
+                            Text("The 60-second timer includes silence. If the test has ended, open History and choose Start another session. Restarting is explicit and may incur charges.")
                             Button("Open History") { captions.showHistory() }
                         }.padding(16).frame(width: 360).textSelection(.enabled)
                     }
@@ -134,19 +134,21 @@ struct FloatingCaptionView: View {
             }
             Text(captions.presentation.current.flatMap { CaptionLayout.sections($0.text).dropLast().last }
                  ?? CaptionLayout.sections(captions.presentation.previous).last ?? " ")
-                .font(.system(size: 20, weight: .medium)).lineSpacing(3).lineLimit(3)
+                .font(.system(size: 20, weight: .medium)).lineSpacing(4).lineLimit(3)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .frame(height: 88, alignment: .topLeading)
+                .foregroundStyle(.secondary)
                 .accessibilityLabel("Previous English phrase")
+            Divider().opacity(0.35)
             Text(captions.presentation.current.map { CaptionLayout.sections($0.text).last ?? $0.text }
                  ?? "Waiting for translated speech…")
-                .font(.system(size: 20, weight: .medium)).lineSpacing(3).lineLimit(3)
+                .font(.system(size: 20, weight: .medium)).lineSpacing(4).lineLimit(3)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .frame(height: 88, alignment: .topLeading)
                 .accessibilityLabel("Current English phrase; may be incomplete or revised")
             HStack {
-                Button("History") { captions.showHistory() }
-                Button("Full text") {
+                Button("History", systemImage: "clock.arrow.circlepath") { captions.showHistory() }
+                Button("Full text", systemImage: "text.alignleft") {
                     inspectedText = captions.presentation.current?.text ?? "No caption yet"
                     showFullText = true
                 }
@@ -154,14 +156,14 @@ struct FloatingCaptionView: View {
                     ScrollView { Text(inspectedText).textSelection(.enabled).padding() }
                         .frame(width: 460, height: 240)
                 }
-                Button(captions.presentation.isHeld ? "Resume captions" : "Hold captions") { captions.toggleHold() }
+                Button(captions.presentation.isHeld ? "Resume" : "Hold", systemImage: captions.presentation.isHeld ? "play.fill" : "pause.fill") { captions.toggleHold() }
                     .help("Holds only the display. Audio and AI charges continue. Resume jumps to the newest translation.")
                 Spacer()
                 Button(captions.isPreview ? "End preview" : "Stop AI") {
                     if captions.isPreview { captions.endPreview() } else { captions.stopAI?() }
                 }.disabled(!captions.isPreview && !captions.aiActive)
             }.controlSize(.small)
-        }.padding(16).frame(width: 580, height: 300).background(.regularMaterial)
+        }.padding(16).frame(width: 580, height: 300).background(.regularMaterial).tint(CompanionStyle.accent)
     }
 
     private func sessionLabel(at now: Date) -> String {

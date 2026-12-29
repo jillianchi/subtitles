@@ -1,10 +1,31 @@
-# Conversation Companion — live transcription lesson
+# Conversation Companion
 
-Version **0.9.6** separates **floating English captions** from the main window’s
+Version **0.10.0** separates **floating English captions** from the main window’s
 sentence-separated history and settings. The movable, fixed-size subtitle window
 stays above ordinary windows and shows the latest excerpt plus previous context.
 There are no speaker labels in floating captions. Speaker detection stays off by
-default; the v3 experiment is under Audio settings & diagnostics.
+default; the v3 experiment is under Inspector → Audio settings & diagnostics.
+
+
+The refreshed workspace puts session controls and conversation history first.
+**Inspector** opens audio settings, timing, model usage and manual translation
+without filling the conversation screen. **Try a preview** runs fictional captions
+locally, without credentials or API calls. Native light/dark surfaces and a
+restrained teal accent keep the main window and floating captions consistent.
+
+This is a polished prototype, with the existing 60-second session and explicit
+upload confirmation. It is not a production deployment or an accuracy claim.
+To try the layout on the personal Mac mini, quit the app, then run:
+
+```sh
+git pull --ff-only
+bash build.sh
+open ".build/Conversation Companion.app"
+```
+
+Start with **Try a preview → Play preview**, then check the main window at a
+smaller size and the floating captions beside a video. The live speech pipeline,
+models, prompts and API limits are unchanged. No new dependencies are required.
 
 Captions use the existing live translation results, with no extra model calls.
 English is displayed as soon as a translation result arrives, including revised
@@ -16,8 +37,8 @@ English may be revised, including negations. The full available English and
 Mandarin remain in history. Long captions show an excerpt; **Full text** opens a
 frozen copy for reading.
 
-**Hold captions** freezes only the floating display. Audio/model work and charges
-continue. **Resume captions** shows the newest pending result, without replaying a
+**Hold** freezes only the floating display. Audio/model work and charges
+continue. **Resume** shows the newest pending result, without replaying a
 backlog. **Stop AI** disconnects model work; the local audio meter may continue
 until Stop capture. Closing the subtitle window only hides it. Closing the main
 window or quitting ends the app and capture; minimizing it leaves AI running.

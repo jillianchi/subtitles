@@ -5,39 +5,81 @@ import SwiftUI
 struct CompanionView: View {
     @StateObject private var capture = AudioCapture()
     @StateObject private var captions = FloatingCaptions()
+    @State private var page = 0
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack {
-                Button("Open floating captions") { captions.show() }
+        VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                Image(systemName: "waveform.bubble.fill")
+                    .font(.system(size: 26)).foregroundStyle(CompanionStyle.accent)
+                    .frame(width: 48, height: 48)
+                    .background(CompanionStyle.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Conversation Companion").font(.system(size: 20, weight: .semibold))
+                    Text("Mandarin → English · Stay in the conversation")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 Spacer()
-                Text("Closing captions hides them; Stop AI ends model requests.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }.padding(.horizontal, 16).padding(.top, 12)
-            TabView {
+                Button { captions.show() } label: {
+                    Label("Floating captions", systemImage: "pip")
+                }.controlSize(.large)
+                    .help("Open captions above other windows. Closing captions does not stop AI.")
+            }.padding(24)
+            HStack {
+                Picker("Workspace", selection: $page) {
+                    Text("Conversation").tag(0)
+                    Text("Try a preview").tag(1)
+                }.pickerStyle(.segmented).frame(width: 280)
+                Spacer()
+                Text("HISTORY IN MEMORY · NOT SAVED")
+                    .font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+            }.padding(.horizontal, 24).padding(.bottom, 18)
+            Divider()
+            if page == 0 {
                 AudioCaptureView(capture: capture)
                     .disabled(captions.isPreview)
-                    .tabItem { Label("Live history & settings", systemImage: "waveform") }
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Try the floating subtitle layout").font(.title2.bold())
-                    Text("Fictional Mandarin/English arrives every four seconds. The second caption corrects ‘need’ to ‘do not need’. No capture, credentials or model calls.")
+                if captions.isPreview {
                     HStack {
-                        Button("Play local preview") { captions.startPreview() }
-                            .disabled(capture.isBusy || capture.isCapturing || capture.transcription.isConnected || capture.transcription.isConnecting || capture.translation.isRequesting)
-                        Button("End preview") {
-                            captions.endPreview()
-                            captions.receive(capture.rolling.latestCaption)
-                        }.disabled(!captions.isPreview)
+                        Label("Preview is still running. End it to start live audio.", systemImage: "play.circle")
+                        Spacer()
+                        Button("End preview") { endPreview() }
+                    }.font(.callout).padding(16)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("A little room to try things.").font(.title2.weight(.semibold))
+                            Text("Explore captions with a fictional conversation. No audio capture or API calls.")
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button(captions.isPreview ? "Replay preview" : "Play preview") { captions.startPreview() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(capture.isBusy || capture.isCapturing || captions.aiActive)
+                        if captions.isPreview { Button("End preview") { endPreview() } }
                     }
-                    Text("Drag the floating window beside your video. Hold captions, then resume: it jumps to the newest result rather than replaying a backlog. Full text and source stay in history.")
+                    if captions.aiActive || capture.isCapturing {
+                        HStack {
+                            Label("A session or local capture is still running.", systemImage: "waveform")
+                            Spacer()
+                            Button("Back to conversation") { page = 0 }
+                        }.font(.callout).padding(12)
+                            .background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 10))
+                    }
+                    Label("Drag the floating window beside a video. Hold freezes the display; Resume shows the newest caption.", systemImage: "pip")
                         .font(.callout).foregroundStyle(.secondary)
                     ScrollView {
-                        ConversationHistoryRows(entries: captions.previewEntries, translationActive: false)
-                    }
-                }.padding(20)
-                    .tabItem { Label("Local layout preview", systemImage: "text.bubble") }
+                        ConversationHistoryRows(entries: captions.previewEntries, translationActive: false).padding(16)
+                    }.background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 16))
+                    Text("Authored preview · A caption changes from “need” to “do not need” to demonstrate revisions.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }.padding(24).frame(maxHeight: .infinity)
             }
         }
+        .frame(minWidth: 760, minHeight: 660)
+        .background(CompanionStyle.canvas)
+        .tint(CompanionStyle.accent)
         .background(MainWindowRegistration(captions: captions))
         .onAppear { captions.stopAI = { [weak capture] in capture?.disconnectAI() } }
         .onReceive(capture.rolling.$latestCaption) { captions.receive($0) }
@@ -50,6 +92,10 @@ struct CompanionView: View {
         .onReceive(capture.transcription.$isConnecting) { captions.aiActive = $0 || capture.transcription.isConnected || capture.translation.isRequesting }
         .onReceive(capture.translation.$isRequesting) { captions.aiActive = $0 || capture.transcription.isConnected || capture.transcription.isConnecting }
     }
+    private func endPreview() {
+        captions.endPreview()
+        captions.receive(capture.rolling.latestCaption)
+    }
 }
 
 @main
@@ -57,7 +103,7 @@ struct TranslationDemoApp: App {
     @NSApplicationDelegateAdaptor(AppLifecycle.self) private var lifecycle
     var body: some Scene {
         Window("Conversation Companion — History", id: "main") { CompanionView() }
-            .defaultSize(width: 800, height: 740)
+            .defaultSize(width: 940, height: 780)
             .windowResizability(.contentMinSize)
     }
 }
