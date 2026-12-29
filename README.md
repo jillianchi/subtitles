@@ -34,6 +34,23 @@ scheduling; there is no app backend or local model server.
 Separating recognition and translation makes each stage easier to inspect and
 change, at the cost of another inference step before English appears.
 
+## Why OpenRouter here
+
+- **One account for both inference stages.** Scribe speech recognition and
+  Nemotron translation use the same OpenRouter key, without separate provider
+  credentials. Audio and text still need different protocols.
+- **Routing we could inspect and control.** The same text model ran through
+  different hosts. Returned provider metadata exposed that difference; pinning
+  Fireworks in the comparison tool removed provider choice as a variable.
+- **Evidence for tuning.** Request IDs, finish reasons, usage and reported cost,
+  together with locally measured duration, helped compare prompt changes and
+  investigate failures. OpenRouter Activity provided the account-side view.
+
+These are benefits exercised in this build. We have not established a cheapest
+model, faster inference than direct APIs, or better uptime. The
+[OpenRouter integration notes](docs/ENGINEERING.md#where-openrouter-helped)
+connect each benefit to the implementation and customer tradeoffs.
+
 ## Decisions that shaped the implementation
 
 | Problem | Decision and tradeoff |
