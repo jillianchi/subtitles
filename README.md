@@ -1,7 +1,7 @@
 # Subtitles
 
 A small macOS app for following speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.12.6.
+playing audio, start a session, and open a floating subtitle bar. Version 0.12.7.
 Requires macOS 14 or later and compatible Apple developer tools.
 
 ## Build and open
@@ -66,8 +66,10 @@ into the app bundle, installer, icon, or Git.
 
 The bar keeps History and Stop AI visible. The **…** menu contains fit to screen
 width, full text, Hold/Resume and hiding. Holding or hiding only affects the
-display; audio/model charges continue. The main app uses the same charcoal palette
-as the floating bar.
+display; audio/model charges continue. In the main window, choose **gear →
+Appearance → Light, Dark or System**. The choice is remembered; System is the
+default. Both appearances use neutral charcoal accents instead of green. The
+floating subtitle bar stays dark for readability over other windows.
 The bar's Stop AI control disconnects models but can leave local capture running;
 main-window Stop ends both. Closing the main window or quitting ends the app.
 

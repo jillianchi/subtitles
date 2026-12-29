@@ -6,6 +6,7 @@ struct SubtitlesView: View {
     @StateObject private var capture = AudioCapture()
     @StateObject private var captions = FloatingCaptions()
     @State private var showKey = false
+    @AppStorage("Subtitles.Appearance") private var appearance = AppAppearance.system.rawValue
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,7 +24,7 @@ struct SubtitlesView: View {
         .frame(minWidth: 620, minHeight: 440)
         .background(CompanionStyle.canvas)
         .tint(CompanionStyle.accent)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme((AppAppearance(rawValue: appearance) ?? .system).colorScheme)
         .background(MainWindowRegistration(captions: captions))
         .sheet(isPresented: $showKey) { APIKeyView() }
         .onAppear { captions.stopAI = { [weak capture] in capture?.disconnectAI() } }

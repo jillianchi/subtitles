@@ -307,6 +307,7 @@ struct SpeechTestView: View {
     let configureKey: () -> Void
     @State private var showDiagnostics = false
     @State private var showApps = false
+    @AppStorage("Subtitles.Appearance") private var appearance = AppAppearance.system.rawValue
 
     private var pickerApplications: [SCRunningApplication] {
         return capture.applications.filter {
@@ -370,6 +371,12 @@ struct SpeechTestView: View {
                     Task { await capture.stop() }
                 }.disabled(capture.isBusy || (!capture.isCapturing && !transcription.isConnected && !transcription.isConnecting && !translation.isRequesting))
                 Menu {
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(AppAppearance.allCases, id: \.rawValue) { option in
+                            Text(option.title).tag(option.rawValue)
+                        }
+                    }.pickerStyle(.menu)
+                    Divider()
                     Button("API key…", action: configureKey)
                         .disabled(transcription.isConnected || transcription.isConnecting || translation.isRequesting)
                     Divider()
@@ -392,7 +399,7 @@ struct SpeechTestView: View {
                 }.controlSize(.small)
             }
             HStack(spacing: 8) {
-                Circle().fill(transcription.isConnected ? Color.white.opacity(0.85) : Color.secondary.opacity(0.4))
+                Circle().fill(transcription.isConnected ? Color.primary.opacity(0.85) : Color.secondary.opacity(0.4))
                     .frame(width: 5, height: 5)
                 Text(transcription.isConnected ? "Listening · charges apply" : (transcription.isConnecting ? "Connecting…" : (translation.isRequesting ? "Translating…" : "Not listening")))
                 Spacer()

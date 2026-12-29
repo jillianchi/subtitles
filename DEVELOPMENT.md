@@ -1,3 +1,15 @@
+## Light, dark and system appearance — v0.12.7
+
+User clarified the goal was neutral charcoal accents on the earlier light UI,
+not forcing the whole application dark. Restore semantic native window/history
+surfaces, retain neutral accents, and add gear → Appearance → System/Light/Dark.
+AppStorage remembers the selection; the default follows macOS. Apply the chosen
+color scheme at the main window so its picker and sheets follow. The listening
+dot uses primary foreground for contrast in either appearance. Floating captions
+keep their independent dark scheme. No capture, model or translation changes.
+Native build/signature and plist/whitespace checks are required; appearance and
+menu behavior need runtime review on the personal mini.
+
 ## Quieter controls, automatic app list and charcoal theme — v0.12.6
 
 Floating footer keeps History and Stop AI visible; fit width, full text,
