@@ -1,6 +1,6 @@
 # Conversation Companion — live transcription lesson
 
-Version **0.9.5** separates **floating English captions** from the main window’s
+Version **0.9.6** separates **floating English captions** from the main window’s
 sentence-separated history and settings. The movable, fixed-size subtitle window
 stays above ordinary windows and shows the latest excerpt plus previous context.
 There are no speaker labels in floating captions. Speaker detection stays off by
@@ -26,6 +26,30 @@ The user verified capture, Mandarin, live English and improved history on the
 personal Mac mini. The new window has passed native build and offline checks;
 its placement, readability and full-screen behavior still need mini testing.
 Speaker accuracy, language quality and end-to-end delay are not established.
+
+## General translation instructions — v0.9.6
+
+The translation prompt now asks for idiomatic English, preserving relationships,
+conditions, uncertainty, negations and technical distinctions. When a speaker
+explains a word/name/acronym itself, keep the source term and its English meaning
+as needed to preserve the explanation. Ordinary dialogue remains English without
+an added glossary. No meeting topic is preset.
+
+This change uses context within the supplied passage. It does **not** add rolling
+conversation memory or preceding-history retrieval. Batched pieces can be out
+of chronological order (newest plus older history), so the prompt explicitly
+avoids assuming adjacent pieces share a speaker/topic/referent. Source is still
+untrusted data; unclear recognition and unfinished sentences must not be filled
+in with invented content. Model, reasoning setting, schema, scheduling, limits,
+capture and UI stay the same. Longer instructions add input tokens and may affect
+response time; there is no quality or speed guarantee.
+
+Compare the same public passage and the earlier two-person clip, using v2 and
+automatic English. Inspect the Mandarin alongside final English; LIVE rows can
+still change. Check whether explained terms remain connected to their examples,
+ordinary conversation stays natural, and numbers/negations/conditions survive.
+See `TRANSLATION_QUALITY.md` for a small manual review set. Offline protocol tests
+do not grade live translation quality. No inference is run on the development Mac.
 
 ## Session countdown and explicit restart — v0.9.5
 
@@ -212,7 +236,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.9.5) is shown at the top of Live history & settings. If there is still
+The current version (0.9.6) is shown at the top of Live history & settings. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.

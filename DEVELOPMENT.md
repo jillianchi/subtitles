@@ -11,6 +11,30 @@ capture -> rolling English captions**. A downloaded recording is not required.
 Captions should update during continuous speech, with provisional updates
 clearly distinguished from stabilized text.
 
+## General translation prompt — v0.9.6
+
+User shares a single-speaker vocabulary lesson. Source already includes the
+explanation and examples of a Chinese term in one passage; missing preceding
+context isn't the sole diagnosis. English substitutes different senses of the
+term, losing the connection. Flight/check-in example still needs audio reference
+to distinguish ASR vs translation. LIVE second row is an earlier-wording result,
+not a finalized source pair. User asks whether every topic must be anticipated;
+authorizes general rules with same models/timing, no fine-tuning or topic switch.
+
+Update only translation instructions: idiomatic meaning/relationships, retain a
+source term when it is being discussed, preserve conditions/uncertainty/negation,
+use supplied context consistently without forcing one gloss across senses, and
+no invented continuation or repairs to uncertain recognition. Batched items can
+be newest-first plus unrelated older pieces, so forbid assuming their order is
+chronological or their referents shared. Existing source-as-data, exact-ID schema,
+atomic validation and unclear markers remain. No actual prior-history context
+or glossary feature added; don't imply these exist. Longer prompt costs input
+tokens. Model quality/generalization/latency remains a live evaluation question.
+Manual cross-topic review cases in TRANSLATION_QUALITY.md, not model-run results.
+Next mini: same lesson plus two-person clip; compare source/final English for
+term-reference preservation and ordinary conversational meaning. Don't mark
+improved until observed and reviewed, don't treat model-proposed gloss as gold.
+
 ## Visible test lifecycle — v0.9.5
 
 User reports caption readability still unsatisfactory and speech does not resume
