@@ -1,7 +1,7 @@
 # Subtitles
 
 A small macOS app for following speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.12.8.
+playing audio, start a session, and open a floating subtitle bar. Version 0.12.9.
 Requires macOS 14 or later and compatible Apple developer tools.
 
 ## Build and open
@@ -64,9 +64,9 @@ into the app bundle, installer, icon, or Git.
    its position and size.
 6. **Stop** in the main window disconnects AI and stops local capture.
 
-The bar keeps History and Stop AI visible. The **…** menu contains fit to screen
-width, full text, Hold/Resume and hiding. Holding or hiding only affects the
-display; audio/model charges continue. In the main window, choose **gear →
+The bar keeps History and Stop AI visible. The **…** menu contains only
+**Fit to screen width** and **Hide subtitles**. Hiding only affects the display;
+audio/model charges continue. In the main window, choose **gear →
 Appearance → Light, Dark or System**. The choice is remembered; System is the
 default. Both appearances use neutral charcoal accents instead of green. The
 floating subtitle bar stays dark for readability over other windows.
@@ -77,11 +77,16 @@ The bar always reserves a previous-subtitle line above the current text. At the
 default height, current text is about 16pt and previous text about 12pt. Resizing
 scales the current text within 13–18pt and previous text within 11–13pt; very
 shallow bars use one current line to keep both subtitles and controls visible. Long text is
-an excerpt: use the full-text control or history to read the available result.
+an excerpt: open History to read the available result.
 Draft translations may change, including negations. Sentence breaks do not
 establish a speaker change. Scroll back in history to read a stable snapshot;
 **Jump to live** resumes following. History is in memory and clears on a new
 session. This version removes the authored preview page.
+
+The Dock icon uses a white subtitle mark on charcoal to match the app. Quit the
+old version before installing. If a pinned Dock shortcut still shows the old
+color, remove that shortcut and drag the updated app from Applications back
+into the Dock.
 
 ## Local storage and moving to another Mac
 
@@ -136,7 +141,7 @@ This remains a public-audio prototype. There is **no app-imposed session timer
 or translation request-count cap**. A session runs until Stop, quit, or a
 connection/service failure. The service can impose its own limits; this does not
 guarantee uninterrupted sessions. There is no automatic reconnection or paid retry.
-Speech charges continue during silence. Holding or hiding the bar doesn't pause
+Speech charges continue during silence. Hiding the bar doesn't pause
 capture or billing. Start begins the session directly, without an app confirmation
 popup. macOS may still request its own capture or Keychain permission.
 

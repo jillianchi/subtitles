@@ -80,10 +80,6 @@ final class FloatingCaptions: ObservableObject {
         guard let english = entry.english else { return }
         presentation.offer(.init(id: entry.id, text: english))
     }
-    func toggleHold() {
-        presentation.setHeld(!presentation.isHeld)
-    }
-
     func hide() { panel?.orderOut(nil) }
 
 }
@@ -91,8 +87,6 @@ final class FloatingCaptions: ObservableObject {
 @MainActor
 struct FloatingCaptionView: View {
     @ObservedObject var captions: FloatingCaptions
-    @State private var showFullText = false
-    @State private var inspectedText = ""
     @State private var showSessionDetails = false
 
     var body: some View {
@@ -118,13 +112,13 @@ struct FloatingCaptionView: View {
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             Text(sessionLabel(at: context.date, compact: geometry.size.width < 500)).font(.system(size: 10)).monospacedDigit().lineLimit(1)
                         }
-                    }.help("Session status. Silence and holding captions do not pause billing.")
+                    }.help("Session status. Silence and hiding subtitles do not pause billing.")
                         .popover(isPresented: $showSessionDetails) {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(captions.speechStatus)
                                 Text(captions.englishStatus)
                                 Text(captions.translationStatus)
-                                Text("The session stays active until stopped or disconnected. Silence, Hold and hiding the bar do not pause billing.")
+                                Text("The session stays active until stopped or disconnected. Silence and hiding the bar do not pause billing.")
                             }.font(.callout).padding(16).frame(width: 340).textSelection(.enabled)
                         }
                     Spacer()
@@ -134,20 +128,10 @@ struct FloatingCaptionView: View {
                         .disabled(!captions.aiActive).help("Stop AI").accessibilityLabel("Stop AI")
                     Menu {
                         Button("Fit to screen width") { captions.fitToScreen() }
-                        Button("Read full subtitle…") {
-                            inspectedText = captions.presentation.current?.text ?? "No subtitle yet"
-                            showFullText = true
-                        }
-                        Button(captions.presentation.isHeld ? "Resume subtitles" : "Hold subtitles") { captions.toggleHold() }
-                        Divider()
                         Button("Hide subtitles") { captions.hide() }
                     } label: { Image(systemName: "ellipsis") }
                         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                         .help("More subtitle controls").accessibilityLabel("More subtitle controls")
-                        .popover(isPresented: $showFullText) {
-                            ScrollView { Text(inspectedText).textSelection(.enabled).padding() }
-                                .frame(width: 420, height: 200)
-                        }
                 }.font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).buttonStyle(.plain)
             }
             .padding(.horizontal, 16).padding(.vertical, 6)
@@ -161,7 +145,7 @@ struct FloatingCaptionView: View {
     private func sessionLabel(at now: Date, compact: Bool) -> String {
         if let started = captions.sessionStartedAt {
             let seconds = max(0, Int(now.timeIntervalSince(started)))
-            let state = captions.presentation.isHeld ? "Held" : (captions.englishEnabled ? "Listening" : "English off")
+            let state = captions.englishEnabled ? "Listening" : "English off"
             if compact { return "\(state) · charges apply" }
             return "\(state) · \(String(format: "%02d:%02d", seconds / 60, seconds % 60)) · charges apply"
         }

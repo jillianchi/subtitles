@@ -20,8 +20,8 @@ for (points, scale, type) in [(16, 1, "icp4"), (16, 2, "ic11"), (32, 1, "icp5"),
         context.fillPath()
     }
     rounded(CGRect(x: 96, y: 96, width: 832, height: 832), radius: 186,
-            color: CGColor(red: 0.10, green: 0.12, blue: 0.14, alpha: 1))
-    context.setStrokeColor(CGColor(red: 0.49, green: 0.83, blue: 0.77, alpha: 1))
+            color: CGColor(gray: 0.07, alpha: 1))
+    context.setStrokeColor(CGColor(gray: 0.97, alpha: 1))
     context.setLineWidth(26)
     context.addPath(CGPath(roundedRect: CGRect(x: 238, y: 302, width: 548, height: 420),
                            cornerWidth: 58, cornerHeight: 58, transform: nil))

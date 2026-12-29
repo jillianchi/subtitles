@@ -1,3 +1,16 @@
+## Minimal floating menu and monochrome Dock icon — v0.12.9
+
+Keep History and Stop AI visible; overflow contains only Fit to screen width
+and Hide subtitles. Remove full-text popover/UI state and Hold/Resume action;
+History remains the place to read complete available results. Session status
+copy no longer refers to holding. Underlying presentation tests remain unchanged.
+Icon generator retains its original vector subtitle design, replacing teal
+stroke and blue-gray tile with white and neutral charcoal at every ICNS size.
+No image-generation service or new asset dependency. Build generates and decodes
+the icon before signing. No models, prompts, typography, capture or credential
+changes. On the mini, quit before installing; if the pinned Dock shortcut keeps
+its old icon, remove/re-add the updated Applications app rather than reset caches.
+
 ## Compact picker and main-window type — v0.12.8
 
 The source button previously stretched to fill the toolbar. Constrain it to
