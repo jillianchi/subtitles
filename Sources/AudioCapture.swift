@@ -333,9 +333,10 @@ struct SpeechTestView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Button("Start transcription…") { confirmUpload = true }
+                Button(capture.isCapturing && !transcription.isConnected && !transcription.isConnecting
+                    ? "Start another test…" : "Start transcription…") { confirmUpload = true }
                     .buttonStyle(.borderedProminent)
-                    .disabled(capture.isBusy || capture.isCapturing || capture.selectedPID == 0)
+                    .disabled(capture.isBusy || transcription.isConnected || transcription.isConnecting || capture.selectedPID == 0)
                 Button("Disconnect AI") { capture.disconnectAI() }
                     .disabled(!transcription.isConnected && !transcription.isConnecting && !translation.isRequesting)
                 Button("Stop capture") { Task { await capture.stop() } }
@@ -348,7 +349,12 @@ struct SpeechTestView: View {
                 Toggle("Automatic English", isOn: Binding(get: { rolling.isEnabled }, set: { rolling.setEnabled($0) }))
                     .toggleStyle(.checkbox)
                 Spacer()
-                Text("60-second test").font(.caption).foregroundStyle(.secondary)
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(transcription.sessionEndsAt.map {
+                        "\(max(0, Int(ceil($0.timeIntervalSince(context.date)))))s left · includes silence"
+                    } ?? "60-second test")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
             }.font(.callout)
             Text(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -401,7 +407,17 @@ struct SpeechTestView: View {
         }
         .alert("Send public browser audio?", isPresented: $confirmUpload) {
             Button("Cancel", role: .cancel) {}
-            Button("Send audio & start") { Task { await capture.start(transcribe: true) } }
+            Button("Send audio & start") {
+                Task {
+                    // A completed test can leave only the local meter running.
+                    // Restart capture once, after the same explicit upload notice.
+                    if capture.isCapturing {
+                        await capture.stop()
+                        guard !capture.isCapturing else { return }
+                    }
+                    await capture.start(transcribe: true)
+                }
+            }
         } message: {
             Text("This sends live audio from the selected app (potentially all tabs) to OpenRouter and ElevenLabs using \(transcription.speakerLabels ? "Scribe v3 Live with experimental speaker labels" : "Scribe v2 Realtime without speaker labels"). Public metadata lists $0.22/session-hour for v3; check current rates and Activity. Speech charges apply by connection time, including silence; the test ends after 60 seconds. \(rolling.isEnabled ? "Automatic English is ON: text requests include up to 3 short pieces (latest speech plus older history), with at least \(String(format: "%.0f", RollingTranslationPolicy.interval)) s between starts and up to \(RollingTranslationPolicy.limit) attempts. This budget is higher than the previous 30 attempts so English can continue throughout the 60-second test. More attempts can increase text charges; this is an attempt limit, not a dollar cap. A batch can use more tokens than a single short piece. Draft revisions and changed speaker boundaries can cause additional translations. Text-token charges also apply." : "Automatic English is OFF; manual translation remains available.") Use public test audio. Nothing is recorded to disk by this app.")
         }

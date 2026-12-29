@@ -166,6 +166,18 @@ struct SpeechCoreChecks {
         precondition(rollingPolicy.next(at: 1, requestInFlight: true) == nil)
         precondition(rollingPolicy.next(at: 1, requestInFlight: false)?.source == "我们不需要9")
         precondition(rollingPolicy.next(at: 2, requestInFlight: false) == nil) // unchanged input
+        // Silence doesn't disable scheduling or require a new session. A changed
+        // source after a long idle gap must be eligible at the same 1s policy.
+        var idlePolicy = RollingTranslationPolicy()
+        let beforeSilence = TranslationSnapshot(source: "你好", isProvisional: true, turnID: "idle")
+        idlePolicy.update(snapshot: beforeSilence)
+        precondition(idlePolicy.next(at: 0, requestInFlight: false) == beforeSilence)
+        precondition(idlePolicy.next(at: 10, requestInFlight: false) == nil)
+        let afterSilence = TranslationSnapshot(source: "继续讨论", isProvisional: true, turnID: "resumed")
+        idlePolicy.update(snapshot: afterSilence)
+        precondition(idlePolicy.next(at: 11, requestInFlight: false) == afterSilence)
+        precondition(idlePolicy.attempts == 2)
+
         // Repeated explicit retries cannot bypass the per-test attempt cap.
         for index in 2..<RollingTranslationPolicy.limit {
             rollingPolicy.allowExplicitRetry()

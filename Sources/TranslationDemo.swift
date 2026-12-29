@@ -41,6 +41,11 @@ struct CompanionView: View {
         .background(MainWindowRegistration(captions: captions))
         .onAppear { captions.stopAI = { [weak capture] in capture?.disconnectAI() } }
         .onReceive(capture.rolling.$latestCaption) { captions.receive($0) }
+        .onReceive(capture.transcription.$sessionEndsAt) { captions.sessionEndsAt = $0 }
+        .onReceive(capture.transcription.$status) { captions.speechStatus = $0 }
+        .onReceive(capture.rolling.$status) { captions.englishStatus = $0 }
+        .onReceive(capture.rolling.$isEnabled) { captions.englishEnabled = $0 }
+        .onReceive(capture.translation.$status) { captions.translationStatus = $0 }
         .onReceive(capture.transcription.$isConnected) { captions.aiActive = $0 || capture.transcription.isConnecting || capture.translation.isRequesting }
         .onReceive(capture.transcription.$isConnecting) { captions.aiActive = $0 || capture.transcription.isConnected || capture.translation.isRequesting }
         .onReceive(capture.translation.$isRequesting) { captions.aiActive = $0 || capture.transcription.isConnected || capture.transcription.isConnecting }

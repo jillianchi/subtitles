@@ -11,6 +11,31 @@ capture -> rolling English captions**. A downloaded recording is not required.
 Captions should update during continuous speech, with provisional updates
 clearly distinguished from stabilized text.
 
+## Visible test lifecycle — v0.9.5
+
+User reports caption readability still unsatisfactory and speech does not resume
+after a pause. Exact stop status unknown; user says timer plausible. Do not
+record it as confirmed. Code review: no silence timeout in app scheduler; active
+session waits for changed source. Explicit60s deadline includes silence. Local
+meter can outlive speech, and old Start disabled while isCapturing, requiring
+manual Stop capture to restart. This is a confirmed restart usability problem.
+
+Publish sessionEndsAt on connection start, clear on stop; main/panel countdown
+uses it for display only (existing async60s deadline still enforces limit).
+Panel session label opens safe speech/rolling/request statuses, and English OFF
+is visible when auto disabled. Main Start enabled when no speech connection even
+if local capture remains; after explicit existing upload notice it stops the
+old stream once and starts a test only if stop succeeded. No automatic retry,
+reconnection, duration/budget extension or changed caption layout/model. New test
+resets existing in-memory history/counters. Idle scheduler regression confirms
+new source after10s silence is eligible without new policy/session. No network,
+keys, capture or GUI runtime test on development Mac. Next mini: pause/resume
+within first30s, observe countdown through60s, inspect stop status and explicit
+restart. Upstream silence behavior and full UI flow still require real testing.
+
+Caption quality needs a focused stable-phrase/draft experiment or measured
+streaming speech/translation comparison; don't imply lifecycle UI solves it.
+
 ## Phrase readability and budget correction — v0.9.4
 
 User reports current phrase jumps before completion while previous phrase is

@@ -19,6 +19,7 @@ final class RealtimeTranscription: ObservableObject {
     var onSessionStopped: (@MainActor () -> Void)?
     @Published private(set) var isConnected = false
     @Published private(set) var isConnecting = false
+    @Published private(set) var sessionEndsAt: Date?
     @Published private(set) var transcript = TranscriptText()
     @Published private(set) var chunksSent = 0
     @Published private(set) var status = "Ready for a 60-second Mandarin transcription test."
@@ -78,6 +79,7 @@ final class RealtimeTranscription: ObservableObject {
             isConnecting = false
             isConnected = true
             startedAt = ProcessInfo.processInfo.systemUptime
+            sessionEndsAt = Date().addingTimeInterval(60)
             onSessionStarted?()
             status = "Connected. Waiting for captured browser audio and Mandarin words."
             deadline = Task { [weak self] in
@@ -196,6 +198,7 @@ final class RealtimeTranscription: ObservableObject {
         urlSession = nil
         isConnected = false
         isConnecting = false
+        sessionEndsAt = nil
         status = message
     }
 

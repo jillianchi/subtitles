@@ -1,6 +1,6 @@
 # Conversation Companion — live transcription lesson
 
-Version **0.9.4** separates **floating English captions** from the main window’s
+Version **0.9.5** separates **floating English captions** from the main window’s
 sentence-separated history and settings. The movable, fixed-size subtitle window
 stays above ordinary windows and shows the latest excerpt plus previous context.
 There are no speaker labels in floating captions. Speaker detection stays off by
@@ -26,6 +26,29 @@ The user verified capture, Mandarin, live English and improved history on the
 personal Mac mini. The new window has passed native build and offline checks;
 its placement, readability and full-screen behavior still need mini testing.
 Speaker accuracy, language quality and end-to-end delay are not established.
+
+## Session countdown and explicit restart — v0.9.5
+
+The test lasts 60 seconds of connection time, **including silence**. A pause does
+not pause that timer. Within an active, healthy connection, new speech should
+resume recognition/translation without another action. If it doesn't, inspect
+the status before deciding the timer or a model caused it.
+
+Main and floating windows now show remaining test time. Click the floating
+session label for speech, automatic-English and latest translation status.
+When speech remains connected but automatic English has been disabled, the
+floating label says ENGLISH OFF. Connection errors/translation failures remain
+visible through status; there is no automatic reconnection or paid retry.
+
+After the test ends, the local meter may still run. **Start another test…** is
+now available directly in the main window. It shows the same upload/billing
+notice, then stops the old local capture and starts a new test once. If stopping
+fails, it doesn't start another stream. Each test resets in-memory history and
+timing counters, and may incur charges. Preview disables live controls as before.
+The time/request budgets, model choices and caption layout are unchanged.
+
+These controls make stopping/restarting explicit. They don't establish that the
+user's latest interruption was the timer, or fix caption stability/latency.
 
 ## Readable phrase pair and full test budget — v0.9.4
 
@@ -189,7 +212,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.9.4) is shown at the top of Live history & settings. If there is still
+The current version (0.9.5) is shown at the top of Live history & settings. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.

@@ -7,6 +7,11 @@ final class FloatingCaptions: ObservableObject {
     @Published private(set) var isPreview = false
     @Published private(set) var previewEntries: [ConversationEntry] = []
     @Published var aiActive = false
+    @Published var sessionEndsAt: Date?
+    @Published var speechStatus = "No speech test running. Start a test from History."
+    @Published var englishStatus = "Automatic English has not started."
+    @Published var translationStatus = "No English request made."
+    @Published var englishEnabled = true
     private var panel: NSPanel?
     private weak var mainWindow: NSWindow?
     private var previewTask: Task<Void, Never>?
@@ -101,14 +106,30 @@ struct FloatingCaptionView: View {
     @ObservedObject var captions: FloatingCaptions
     @State private var showFullText = false
     @State private var inspectedText = ""
+    @State private var showSessionDetails = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(captions.isPreview ? "LOCAL PREVIEW · NO API" : (captions.aiActive ? "AI RUNNING · CHARGES APPLY" : "AI STOPPED"))
-                    .font(.caption2.bold()).foregroundStyle(.secondary)
+                Button { showSessionDetails = true } label: {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(sessionLabel(at: context.date))
+                            .font(.caption2.bold()).foregroundStyle(.secondary)
+                    }
+                }.buttonStyle(.plain)
+                    .help("Session time and status. Pauses do not stop the 60-second timer.")
+                    .popover(isPresented: $showSessionDetails) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Speech and English status").font(.headline)
+                            Text(captions.speechStatus)
+                            Text(captions.englishStatus)
+                            Text(captions.translationStatus)
+                            Text("The 60-second timer includes silence. If the test has ended, open History and choose Start another test. Restarting is explicit and may incur charges.")
+                            Button("Open History") { captions.showHistory() }
+                        }.padding(16).frame(width: 360).textSelection(.enabled)
+                    }
                 Spacer()
-                Text(captions.presentation.isHeld ? "DISPLAY HELD" : (captions.presentation.isRevision ? "Revised · may change" : "Excerpt · may change"))
+                Text(!captions.isPreview && !captions.englishEnabled ? "ENGLISH OFF" : (captions.presentation.isHeld ? "DISPLAY HELD" : (captions.presentation.isRevision ? "Revised · may change" : "Excerpt · may change")))
                     .font(.caption2).foregroundStyle(.secondary)
             }
             Text(captions.presentation.current.flatMap { CaptionLayout.sections($0.text).dropLast().last }
@@ -141,6 +162,15 @@ struct FloatingCaptionView: View {
                 }.disabled(!captions.isPreview && !captions.aiActive)
             }.controlSize(.small)
         }.padding(16).frame(width: 580, height: 300).background(.regularMaterial)
+    }
+
+    private func sessionLabel(at now: Date) -> String {
+        if captions.isPreview { return "LOCAL PREVIEW · NO API" }
+        if let ends = captions.sessionEndsAt {
+            let seconds = max(0, Int(ceil(ends.timeIntervalSince(now))))
+            return seconds > 0 ? "SPEECH LIVE · \(seconds)s LEFT · CHARGES APPLY" : "TEST ENDING"
+        }
+        return captions.aiActive ? "AI RUNNING · CHARGES APPLY" : "AI STOPPED · OPEN HISTORY TO START"
     }
 }
 
