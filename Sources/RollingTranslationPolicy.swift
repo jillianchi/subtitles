@@ -2,7 +2,7 @@ import Foundation
 
 // One latest snapshot, not a queue of increasingly stale transcript versions.
 struct RollingTranslationPolicy {
-    static let interval = 2.0
+    static let interval = 1.0
     static let limit = 30
     private(set) var latest: TranslationSnapshot?
     private(set) var attempts = 0

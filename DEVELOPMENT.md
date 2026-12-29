@@ -11,6 +11,25 @@ capture -> rolling English captions**. A downloaded recording is not required.
 Captions should update during continuous speech, with provisional updates
 clearly distinguished from stabilized text.
 
+## One-second translation pacing — v0.9.3
+
+User's v0.9.2 test reports ready-to-send peak30ms, handoff28ms, send call peak33ms,
+peakqueued audio100ms (one chunk), 320 sends, 28 changed partials with avg0.96s /
+max1.05s gaps, firstpartial2.35s, ageatstop3.73s and lastEnglishrequest0.63s.
+This suggests no growing local upload queue during that run. Event cadence is
+not word latency, lastrequest isn't a latency distribution, and network/router/
+speech/capture-beforechunkready aren't isolated. No measured model speed ranking.
+
+User authorizes a single-variable change: RollingTranslationPolicy.interval2->1s.
+All models, batching, one-in-flight, unchanged-input suppression, fail-stop,
+30attempt and 60s speech limits remain. More frequent calls can raise text cost
+and exhaust30attempts in roughly30s rather than covering60s. Start notice and
+copied timing summary derive interval from policy, avoiding stale hardcoding.
+Existing scheduler checks now test newest-source selection just below1s and at1s,
+no overlap, unchanged-input suppression and budget exhaustion at faster cadence.
+Next: same publicclip20s, v2/automaticEnglish/captionsunheld; compare English
+responsiveness, copy timing summary afterStop. No live calls in development.
+
 ## Speech timing lesson — v0.9.2
 
 User confirms Mandarin also lags with v2, experimental speakers OFF. Add numeric
@@ -54,7 +73,7 @@ newer pending caption. Duplicates do not advance context. There is no animation
 or scrolling on the overlay. The API pipeline/scheduling/models are unchanged.
 
 This removes a known local source of delay but does not establish real-time
-speaker alignment. Audio recognition, the >=2s request-start interval, batching
+speaker alignment. Audio recognition, the >=1s request-start interval, batching
 and network/model responses still take time. Provider source IDs can change
 across commits, so the generic “may change” warning remains necessary. The panel
 shows excerpts, with frozen full text and available history for review.
@@ -78,7 +97,7 @@ automatic English in v0.5 on the personal Mac mini. Version 0.6 added experiment
 Scribe v3 Live speaker labels and timestamped, scrollable conversation history.
 V2 remains an explicit baseline option. The speech test lasts 60 seconds; English
 uses the existing Nemotron baseline, reasoning off, one request at a time, at
-least two seconds between starts and at most 30 automatic attempts per test.
+least one second between starts and at most 30 automatic attempts per test.
 
 The user reports both Mandarin and English lag in v0.6. Version 0.6.1 restores
 v2 as default, with v3 speaker detection explicitly optional for comparison.
@@ -106,7 +125,7 @@ confirms v0.7 hid provisional rows and newest-only scheduling starved backfill.
 Version 0.8 shows provisional history immediately, labelled LIVE / MAY CHANGE,
 and translates up to three short source pieces per request: newest plus two
 oldest untranslated pieces. Source chunks are <=220 chars, batch <=660 chars;
-the existing one-in-flight, >=2s, 30-attempt and 60s limits remain unchanged.
+one-in-flight, 30-attempt and 60s limits remain; v0.9.3 shortens start pacing from >=2s to >=1s.
 Strict JSON Schema maps exact IDs to English; missing/extra/empty/bad results
 fail before the entire batch is applied. Text usage is counted once per request.
 Per-request tokens/time may increase; live latency, cost and model output quality

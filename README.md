@@ -1,6 +1,6 @@
 # Conversation Companion — live transcription lesson
 
-Version **0.9.2** separates **floating English captions** from the main window’s
+Version **0.9.3** separates **floating English captions** from the main window’s
 sentence-separated history and settings. The movable, fixed-size subtitle window
 stays above ordinary windows and shows the latest excerpt plus previous context.
 There are no speaker labels in floating captions. Speaker detection stays off by
@@ -26,6 +26,22 @@ The user verified capture, Mandarin, live English and improved history on the
 personal Mac mini. The new window has passed native build and offline checks;
 its placement, readability and full-screen behavior still need mini testing.
 Speaker accuracy, language quality and end-to-end delay are not established.
+
+## Faster English scheduling — v0.9.3
+
+Automatic translation can now start once per second instead of once every two
+seconds. It still waits for any in-flight request, requires changed pending
+input, sends up to three source pieces and stops after 30 automatic attempts.
+No overlapping requests, automatic retries or speech/text model changes.
+The shorter interval can increase text charges within the same test duration
+and exhaust the attempt budget sooner (roughly 30 seconds at maximum cadence).
+Reaching that budget stops automatic English; speech may continue to its 60s
+limit. The start notice and copied timing summary show the new pacing.
+
+Compare the same public clip for 20 seconds with v2, Automatic English ON and
+captions unheld. Check whether English follows current speech more closely,
+then Stop capture and copy timing summary. The change reduces a scheduling wait;
+it doesn't speed up speech recognition or establish word-to-caption latency.
 
 ## Diagnose Mandarin delay — v0.9.2
 
@@ -153,7 +169,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.9.2) is shown at the top of Live history & settings. If there is still
+The current version (0.9.3) is shown at the top of Live history & settings. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.
@@ -286,7 +302,7 @@ text shares one translation. This gives older history capacity even during
 continuous speech. Short source pieces (<=220 characters, preferring sentence
 boundaries when available) bound the total batch source to <=660 characters,
 within the existing 800-character request ceiling. It still permits one request
-in flight, starts >=2s apart, at most 30 automatic attempts per 60s speech test.
+in flight, starts >=1s apart, at most 30 automatic attempts per 60s speech test.
 No additional history worker, retries or speech-model changes were added.
 
 Automatic translation now requests strict JSON Schema: a translations map from

@@ -157,18 +157,19 @@ struct SpeechCoreChecks {
         try speech.apply(type: "partial_transcript", text: "我们需要")
         rollingPolicy.update(speech)
         precondition(rollingPolicy.next(at: 0, requestInFlight: false)?.source == "我们需要")
-        for index in 1...19 {
+        for index in 1...9 {
             try speech.apply(type: "partial_transcript", text: "我们不需要\(index)")
             rollingPolicy.update(speech)
             precondition(rollingPolicy.next(at: Double(index) / 10, requestInFlight: false) == nil)
         }
-        precondition(rollingPolicy.next(at: 2, requestInFlight: true) == nil)
-        precondition(rollingPolicy.next(at: 2, requestInFlight: false)?.source == "我们不需要19")
-        precondition(rollingPolicy.next(at: 4, requestInFlight: false) == nil) // unchanged input
+        precondition(rollingPolicy.next(at: 0.999, requestInFlight: false) == nil)
+        precondition(rollingPolicy.next(at: 1, requestInFlight: true) == nil)
+        precondition(rollingPolicy.next(at: 1, requestInFlight: false)?.source == "我们不需要9")
+        precondition(rollingPolicy.next(at: 2, requestInFlight: false) == nil) // unchanged input
         // Repeated explicit retries cannot bypass the per-test attempt cap.
         for index in 2..<RollingTranslationPolicy.limit {
             rollingPolicy.allowExplicitRetry()
-            precondition(rollingPolicy.next(at: Double(index) * 2, requestInFlight: false) != nil)
+            precondition(rollingPolicy.next(at: Double(index), requestInFlight: false) != nil)
         }
         rollingPolicy.allowExplicitRetry()
         precondition(rollingPolicy.next(at: 200, requestInFlight: false) == nil)
