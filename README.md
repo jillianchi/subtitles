@@ -27,6 +27,48 @@ personal Mac mini. The new window has passed native build and offline checks;
 its placement, readability and full-screen behavior still need mini testing.
 Speaker accuracy, language quality and end-to-end delay are not established.
 
+## Compare the two prompts with fixed Mandarin
+
+`compare_translation.py` is a manual two-request comparison, independent of audio
+capture and the native UI. It uses a short screenshot excerpt about 人工. Frozen
+request payloads in `fixtures/prompt_comparison/` were exported offline from the
+actual v0.9.5 and v0.9.6 Swift request builders. The script validates that only the
+system prompt differs. The excerpt is a development case, not an accuracy suite.
+
+On the personal test Mac, after `git pull --ff-only`, preview without any key
+read, network access or charges:
+
+```sh
+python3 compare_translation.py
+```
+
+To inspect the entire credential-free requests, add `--show-requests`. To run:
+
+```sh
+python3 compare_translation.py --send
+```
+
+It asks before reading your existing local `.env` and sending up to **two paid
+text requests**, sequentially, with no retry. Each has a 1000-token output ceiling,
+not a dollar cap. A failed first request prevents the second. No audio, screen
+or history is sent. Output is printed, not saved: model, provider, request ID,
+finish reason, elapsed time, reported cost and validated English. A completed
+response can still be wrong. Share the comparison output, never your `.env`.
+
+Both calls otherwise use the same model, Mandarin, single-item batch schema,
+reasoning-off setting and temperature zero. `--provider NAME` optionally pins
+both calls to the exact OpenRouter provider name/tag you supply with fallback
+disabled. Without it, routing is automatic. Different/missing reported providers
+or a different reported model prevent attributing the difference solely to the
+prompt. Even matching providers and settings don't guarantee identical inference.
+Order is before then after, so warmup/cache/load variation can affect timing;
+one pair is not a speed benchmark or evidence of general translation quality.
+
+Review whether 人工 remains the identifiable term being explained and whether its
+English gloss is understandable without invented details. Either or both prompts
+may fail. This isolates a translation behaviour; it doesn't evaluate recognition,
+live caption stability, prior-conversation context or end-to-end delay.
+
 ## General translation instructions — v0.9.6
 
 The translation prompt now asks for idiomatic English, preserving relationships,

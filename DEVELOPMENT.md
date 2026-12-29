@@ -11,6 +11,33 @@ capture -> rolling English captions**. A downloaded recording is not required.
 Captions should update during continuous speech, with provisional updates
 clearly distinguished from stabilized text.
 
+## Fixed-input manual comparison
+
+User's v0.9.6 screenshot still says “Artificial means manual”; check-in rendering
+changed but recognized source and segmentation changed too. Source split at
+“we need to contact” / “customer service”, a separate boundary issue. No claim
+prompt update solved term-reference behaviour. User authorizes next step: fixed
+Mandarin old/new prompt comparison, same model/settings, paid only when confirmed
+on the personal mini. No package installs or inference on managed development Mac.
+
+`compare_translation.py` previews by default without loading keys. `--send` asks
+before up to two sequential calls with local key via existing configuration
+helper, redirect refusal, bounded responses, timeout and no retries. First error
+stops remaining work, unfinished/malformed results preserve available cost and
+metadata. Validate same exact-ID schema as app; format success isn't quality.
+Printed strings redact the active key and terminal controls; no raw HTTP bodies
+or result files. Provider pin optional/no fallback, otherwise flag route mismatch.
+Prompt-only equality validated before both preview/live; request snapshots were
+exported offline from Swift bodies at ca7adac and2fc957d. Model/shape/parameters
+match app snapshot, with a single source-item envelope and screenshot excerpt.
+No native app changes/version bump. Tests mock transport/keys/confirmation; no
+real .env. This is a manual API comparison, not an automated judge or formal
+model-evaluation run. Single pair targeted development evidence, not a speed or
+general accuracy ranking. Reference wording still needs bilingual validation.
+Next mini: pull -> python3 compare_translation.py -> --send -> share two outputs;
+inspect term-retention/naturalness, reported models/providers/cost/finish. Distinct
+provider effects/order/cache/sampling can confound this pair. No live result yet.
+
 ## General translation prompt — v0.9.6
 
 User shares a single-speaker vocabulary lesson. Source already includes the
