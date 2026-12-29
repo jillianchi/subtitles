@@ -167,10 +167,13 @@ struct SpeechCoreChecks {
         precondition(SubtitleBarLayout.fontSize(in: shortSize) < SubtitleBarLayout.fontSize(in: regularSize))
         precondition(SubtitleBarLayout.fontSize(in: regularSize) < SubtitleBarLayout.fontSize(in: tallSize))
         precondition(SubtitleBarLayout.fontSize(in: CGSize(width: 320, height: 180)) < SubtitleBarLayout.fontSize(in: tallSize))
-        precondition(!SubtitleBarLayout.showsPrevious(in: regularSize))
-        precondition(SubtitleBarLayout.showsPrevious(in: tallSize))
+        precondition(SubtitleBarLayout.fontSize(in: regularSize) == 16)
+        precondition(SubtitleBarLayout.previousFontSize(in: regularSize) == 12)
+        precondition(SubtitleBarLayout.currentLineCount(in: shortSize) == 1)
+        precondition(SubtitleBarLayout.currentLineCount(in: regularSize) == 2)
         for size in [shortSize, regularSize, tallSize, CGSize(width: 5000, height: 300)] {
-            precondition((14...32).contains(SubtitleBarLayout.fontSize(in: size)))
+            precondition((13...18).contains(SubtitleBarLayout.fontSize(in: size)))
+            precondition(SubtitleBarLayout.previousFontSize(in: size) < SubtitleBarLayout.fontSize(in: size))
         }
         print("Credential and subtitle-placement checks passed: mocked storage, rejected invalid keys, missing/denied access, and bottom placement across screen sizes. No real Keychain access.")
 

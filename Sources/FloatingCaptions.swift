@@ -98,19 +98,19 @@ struct FloatingCaptionView: View {
     var body: some View {
         GeometryReader { geometry in
             let font = SubtitleBarLayout.fontSize(in: geometry.size)
-            VStack(spacing: 4) {
-                if SubtitleBarLayout.showsPrevious(in: geometry.size) {
-                    Text(captions.presentation.current.flatMap { CaptionLayout.sections($0.text).dropLast().last }
-                         ?? CaptionLayout.sections(captions.presentation.previous).last ?? " ")
-                        .font(.system(size: min(16, font * 0.75)))
-                        .foregroundStyle(.white.opacity(0.66)).lineLimit(1)
-                        .frame(maxWidth: .infinity).frame(height: 20)
-                        .accessibilityLabel("Previous subtitle")
-                }
+            let previousFont = SubtitleBarLayout.previousFontSize(in: geometry.size)
+            VStack(spacing: 3) {
+                Text(captions.presentation.current.flatMap { CaptionLayout.sections($0.text).dropLast().last }
+                     ?? CaptionLayout.sections(captions.presentation.previous).last ?? " ")
+                    .font(.system(size: previousFont))
+                    .foregroundStyle(.white.opacity(0.66)).lineLimit(1)
+                    .frame(maxWidth: .infinity).frame(height: previousFont * 1.25)
+                    .accessibilityLabel("Previous subtitle")
                 Text(captions.presentation.current.map { CaptionLayout.sections($0.text).last ?? $0.text }
                      ?? "Waiting for speech…")
                     .font(.system(size: font, weight: .medium)).foregroundStyle(.white)
-                    .multilineTextAlignment(.center).lineSpacing(2).lineLimit(2)
+                    .multilineTextAlignment(.center).lineSpacing(1)
+                    .lineLimit(SubtitleBarLayout.currentLineCount(in: geometry.size))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityLabel("Current subtitle; wording may change")
                 HStack(spacing: 10) {
@@ -151,7 +151,7 @@ struct FloatingCaptionView: View {
                         .help("Hide subtitles; session continues").accessibilityLabel("Hide subtitles")
                 }.font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).buttonStyle(.plain)
             }
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            .padding(.horizontal, 16).padding(.vertical, 6)
         }
         .frame(minWidth: SubtitleBarLayout.minimumSize.width, minHeight: SubtitleBarLayout.minimumSize.height)
         .background(Color(white: 0.07).opacity(0.92), in: RoundedRectangle(cornerRadius: 14))

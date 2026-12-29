@@ -14,12 +14,15 @@ enum SubtitleBarLayout {
                       width: width, height: height)
     }
 
-    static func showsPrevious(in size: CGSize) -> Bool { size.height >= 130 }
+    static func currentLineCount(in size: CGSize) -> Int { size.height < 90 ? 1 : 2 }
 
     static func fontSize(in size: CGSize) -> CGFloat {
-        let previousSpace: CGFloat = showsPrevious(in: size) ? 24 : 0
-        let byHeight = (size.height - 36 - previousSpace) / 2.5
-        let byWidth = (size.width - 32) / 24
-        return max(14, min(32, byHeight, byWidth))
+        let byHeight = (size.height - 44) / 3.25
+        let byWidth = (size.width - 32) / 36
+        return max(13, min(18, byHeight, byWidth))
+    }
+
+    static func previousFontSize(in size: CGSize) -> CGFloat {
+        max(11, min(13, fontSize(in: size) * 0.75))
     }
 }

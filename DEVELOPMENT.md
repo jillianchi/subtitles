@@ -1,3 +1,23 @@
+## Smaller current text and restored previous line — v0.12.5
+
+User clarifies current subtitle must be smaller than now, plus previous line,
+not “make current slightly larger”. Remove height>=130 gating: previous text
+always has a reserved line. Default96px gives current16pt/previous12pt; current
+bounds13–18 vs previous11–13, resized by geometry only. Below90px use one current
+line so both subtitle slots/footer fit minimum76px. Existing layout checks updated
+for these sizes; no caption timing/history/model changes. Native build/signature,
+Swift offline suite, plist and whitespace checks pass. GUI readability still
+requires mini review; no real inference, keys or capture used here.
+
+Quality concern investigated through Git diff: natural/idiomatic English,
+context-preservation, negation/uncertainty and word-reference instructions remain
+identical since v0.9.6. v0.12 only changed “Mandarin” to “source”, JSON key to text,
+and removed recognition language_code=zh. No preceding-conversation context was
+added/removed; translator still gets bounded source excerpts. No claim which
+change caused perceived regression. Ask for one original-text/English pair from
+public test clip to distinguish recognition vs translation. Keep prompt/model/
+automatic detection unchanged pending evidence; do not silently force Chinese.
+
 ## Direct Start — v0.12.4
 
 User explicitly requests removing the “Send public browser audio?” confirmation.

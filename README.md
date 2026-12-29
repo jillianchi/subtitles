@@ -1,7 +1,7 @@
 # Subtitles
 
 A small macOS app for following speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.12.4.
+playing audio, start a session, and open a floating subtitle bar. Version 0.12.5.
 Requires macOS 14 or later and compatible Apple developer tools.
 
 ## Build and open
@@ -68,8 +68,10 @@ hiding. Holding or hiding only affects the display; audio/model charges continue
 The bar's Stop AI control disconnects models but can leave local capture running;
 main-window Stop ends both. Closing the main window or quitting ends the app.
 
-The default bar shows up to two current lines. A previous line appears when
-you make it taller. Long text is
+The bar always reserves a previous-subtitle line above the current text. At the
+default height, current text is about 16pt and previous text about 12pt. Resizing
+scales the current text within 13–18pt and previous text within 11–13pt; very
+shallow bars use one current line to keep both subtitles and controls visible. Long text is
 an excerpt: use the full-text control or history to read the available result.
 Draft translations may change, including negations. Sentence breaks do not
 establish a speaker change. Scroll back in history to read a stable snapshot;
