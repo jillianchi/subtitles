@@ -1,3 +1,12 @@
+## Shortlist only — v0.12.3
+
+User prefers no Show all apps option. Remove the toggle, its state and selected-
+nonshortlist exception. Picker always uses the curated bundle-ID list. Empty
+state directs users to open a browser, meeting app or media player and refresh.
+No change to capture, permissions, continuous sessions or packaging. No new tests
+for this reversible UI simplification. Native build/signature, plist and
+whitespace checks pass; picker interaction on mini remains unverified.
+
 ## Short audio-source picker — v0.12.2
 
 User requests fewer irrelevant source apps. Default picker filters the existing

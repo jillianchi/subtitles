@@ -1,7 +1,7 @@
 # Subtitles
 
 A small macOS app for following speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.12.2.
+playing audio, start a session, and open a floating subtitle bar. Version 0.12.3.
 Requires macOS 14 or later and compatible Apple developer tools.
 
 ## Build and open
@@ -52,10 +52,9 @@ into the app bundle, installer, icon, or Git.
 1. Play public audio in a browser on this Mac.
 2. Click the refresh arrow beside the app picker. If necessary, grant audio
    capture access in System Settings and reopen the app when macOS requests it.
-3. The picker defaults to common browsers, meeting/chat apps, and media players,
-   with browsers first. Only running apps exposed by macOS are included. Use
-   **gear → Show all apps** for another source; switching back keeps your selected
-   app visible. This shortlist does not detect which app is currently making sound.
+3. The picker shows common browsers, meeting/chat apps, and media players,
+   with browsers first. Only running apps exposed by macOS are included. There
+   is no full-list option. The shortlist does not detect which app is making sound.
 4. Select the browser, click **Start**, then confirm the upload/cost notice.
 5. Click **Show subtitles**. The bar initially sits above the Dock across the screen
    containing the pointer. Drag the background to move it; drag its edges to

@@ -306,12 +306,10 @@ struct SpeechTestView: View {
     let configureKey: () -> Void
     @State private var confirmUpload = false
     @State private var showDiagnostics = false
-    @State private var showAllApps = false
 
     private var pickerApplications: [SCRunningApplication] {
-        guard !showAllApps else { return capture.applications }
         return capture.applications.filter {
-            $0.processID == capture.selectedPID || AudioAppSuggestions.priority(for: $0.bundleIdentifier) != nil
+            AudioAppSuggestions.priority(for: $0.bundleIdentifier) != nil
         }.sorted {
             let left = AudioAppSuggestions.priority(for: $0.bundleIdentifier) ?? 3
             let right = AudioAppSuggestions.priority(for: $1.bundleIdentifier) ?? 3
@@ -347,9 +345,6 @@ struct SpeechTestView: View {
                     Button("API key…", action: configureKey)
                         .disabled(transcription.isConnected || transcription.isConnecting || translation.isRequesting)
                     Divider()
-                    Toggle("Show all apps", isOn: $showAllApps)
-                        .disabled(capture.isBusy || capture.isCapturing)
-                    Divider()
                     Toggle("Translate automatically", isOn: Binding(get: { rolling.isEnabled }, set: { rolling.setEnabled($0) }))
                     Toggle("Speaker labels (experimental)", isOn: $transcription.speakerLabels)
                         .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
@@ -358,7 +353,7 @@ struct SpeechTestView: View {
                     .help("Settings").accessibilityLabel("Settings")
             }.controlSize(.small)
             if !capture.applications.isEmpty && pickerApplications.isEmpty {
-                Text("Open a browser or meeting app and refresh, or enable Show all apps in Settings.")
+                Text("Open a browser, meeting app or media player, then refresh.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
             if capture.needsCapturePermission {

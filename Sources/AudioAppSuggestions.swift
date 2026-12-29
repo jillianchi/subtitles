@@ -1,7 +1,7 @@
 import Foundation
 
 // A picker convenience, not a claim that an app is playing audio or that capture
-// is supported. The full macOS-provided list remains available in Settings.
+// is supported. The picker shows only these common audio-source apps.
 enum AudioAppSuggestions {
     private static let browsers: Set<String> = [
         "com.google.chrome", "com.apple.safari", "com.apple.safaritechnologypreview",
