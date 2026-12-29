@@ -83,6 +83,32 @@ This prepares configuration only. It makes no network request or API charge;
 the native app does not load the key yet and captions are not connected. The
 next lesson checks realtime API access locally on this test Mac.
 
+## Check realtime access (no audio sent)
+
+After saving the key on your personal test Mac:
+
+```sh
+python3 check_realtime.py
+```
+
+This reads the `.env` beside the script, regardless of the current Terminal
+folder. An existing `OPENROUTER_API_KEY` environment variable takes precedence.
+No additional Python packages are needed. It sends the key only to OpenRouter's
+HTTPS catalog endpoint, not audio or transcripts, and does not open a WebSocket
+session or perform model inference. It never prints the key or raw error bodies.
+
+Success lists model IDs available to your key. It does not prove Mandarin
+accuracy, continuous partial updates, session admission or low latency. HTTP 403
+can mean missing alpha access, a region restriction or account/workspace policy;
+ordinary chat access does not establish realtime access. Share the printed
+status/model IDs for the next lesson, without sharing `.env`.
+
+Offline checks use fictional keys and mocked catalog responses:
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
 ## Read the code
 
 - `Sources/AudioCapture.swift`: app selection, explicit start/stop, audio-only
