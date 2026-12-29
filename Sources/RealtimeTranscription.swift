@@ -25,6 +25,9 @@ final class RealtimeTranscription: ObservableObject {
     @Published var speakerLabels = false
     @Published private(set) var firstTextAfterAudioSeconds: Double?
     @Published private(set) var lastTextReceivedAt: Date?
+    @Published private(set) var timing = SpeechTiming()
+    @Published private(set) var measuredModel: String?
+    private var inFlightBytes = 0
     private var firstAudioSentAt: Double?
     private var startedAt = 0.0
     private var socket: URLSessionWebSocketTask?
@@ -32,7 +35,7 @@ final class RealtimeTranscription: ObservableObject {
     private var receiver: Task<Void, Never>?
     private var sender: Task<Void, Never>?
     private var deadline: Task<Void, Never>?
-    private var pending: [Data] = []
+    private var pending: [CapturedAudioChunk] = []
     private var generation = UUID()
 
     func connect() async throws {
@@ -40,6 +43,8 @@ final class RealtimeTranscription: ObservableObject {
         let key = try LocalSpeechConfiguration.loadKey()
         transcript = TranscriptText()
         chunksSent = 0
+        timing = SpeechTiming()
+        measuredModel = speakerLabels ? ScribeWire.model : ScribeWire.baselineModel
         firstTextAfterAudioSeconds = nil
         lastTextReceivedAt = nil
         firstAudioSentAt = nil
@@ -93,6 +98,10 @@ final class RealtimeTranscription: ObservableObject {
                                     self.firstTextAfterAudioSeconds = ProcessInfo.processInfo.systemUptime - sentAt
                                 }
                             }
+                            if event.type == "partial_transcript", let text = event.text,
+                               !text.isEmpty, text != self.transcript.partial {
+                                self.timing.partialChanged(at: ProcessInfo.processInfo.systemUptime)
+                            }
                             try self.transcript.apply(event, receivedAt: ProcessInfo.processInfo.systemUptime - self.startedAt)
                             self.onTranscriptChanged?(self.transcript)
                             self.status = "Receiving Mandarin text. Provisional words can change as speech continues."
@@ -126,14 +135,16 @@ final class RealtimeTranscription: ObservableObject {
         return try ScribeWire.event(data)
     }
 
-    func enqueue(_ data: Data) {
+    func enqueue(_ chunk: CapturedAudioChunk) {
         guard isConnected else { return }
+        timing.enqueued(readyAt: chunk.readyAt, at: ProcessInfo.processInfo.systemUptime)
         // Fail visibly rather than accumulating seconds/minutes of stale audio.
         guard pending.count < 10 else {
             stop(message: "Upload fell behind by about one second. Connection closed to avoid growing delay; try again on a stable connection.")
             return
         }
-        pending.append(data)
+        pending.append(chunk)
+        updateQueuedTiming()
         guard sender == nil, let connection = socket else { return }
         let token = generation
         sender = Task { [weak self] in
@@ -142,9 +153,18 @@ final class RealtimeTranscription: ObservableObject {
             do {
                 while self.generation == token, !Task.isCancelled, !self.pending.isEmpty {
                     let chunk = self.pending.removeFirst()
-                    if self.firstAudioSentAt == nil { self.firstAudioSentAt = ProcessInfo.processInfo.systemUptime }
-                    try await connection.send(.string(ScribeWire.audioMessage(chunk)))
+                    self.inFlightBytes = chunk.data.count
+                    // Serialize first so send-call duration measures the await,
+                    // while ready-to-send includes handoff, queue and serialization.
+                    let message = try ScribeWire.audioMessage(chunk.data)
+                    let sendStarted = ProcessInfo.processInfo.systemUptime
+                    self.timing.sendStarted(readyAt: chunk.readyAt, at: sendStarted)
+                    if self.firstAudioSentAt == nil { self.firstAudioSentAt = sendStarted }
+                    try await connection.send(.string(message))
                     guard self.generation == token else { return }
+                    self.timing.sendFinished(startedAt: sendStarted, at: ProcessInfo.processInfo.systemUptime)
+                    self.inFlightBytes = 0
+                    self.updateQueuedTiming()
                     self.chunksSent += 1
                 }
             } catch {
@@ -152,6 +172,10 @@ final class RealtimeTranscription: ObservableObject {
                 self.stop(message: Self.safeError(error, connection: connection))
             }
         }
+    }
+
+    private func updateQueuedTiming() {
+        timing.queued(bytes: pending.reduce(inFlightBytes) { $0 + $1.data.count })
     }
 
     func stop(message: String = "Disconnected. Any unfinished text remains provisional.") {
@@ -164,6 +188,8 @@ final class RealtimeTranscription: ObservableObject {
         receiver = nil
         sender = nil
         pending.removeAll()
+        inFlightBytes = 0
+        timing.stopped(at: ProcessInfo.processInfo.systemUptime) // Retain peaks and event freshness at stop.
         socket?.cancel(with: .normalClosure, reason: nil)
         urlSession?.invalidateAndCancel()
         socket = nil

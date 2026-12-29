@@ -11,6 +11,31 @@ capture -> rolling English captions**. A downloaded recording is not required.
 Captions should update during continuous speech, with provisional updates
 clearly distinguished from stabilized text.
 
+## Speech timing lesson — v0.9.2
+
+User confirms Mandarin also lags with v2, experimental speakers OFF. Add numeric
+stage measurements before selecting a new model. Audio chunks get a monotonic
+readyAt timestamp on the audio capture queue, before the main-actor hop. Measure
+handoff peak, ready-to-send latest/peak (including serialization), socket-send
+await latest/peak and PCM duration of pending + in-flight data. Keep existing
+100 ms framing, queue limit, request flow, models and billing controls unchanged.
+
+Count only changed, nonempty partial events compared with current partial state.
+Capture first partial after first send-start, average/largest consecutive gaps
+and terminal partial age frozen at stop, so a later stall isn't hidden by earlier
+fast updates. Capture/OS latency before chunk-ready, server receive timestamps
+and word-aligned latency aren't available. Network/router/provider/event handling
+remain confounded. Silence affects partial metrics. Local send completion is not
+a server acknowledgement. Don't label these measurements model latency.
+
+A separate collapsed Timing check shows latest Mandarin and a user-clicked
+Copy timing summary (numbers/model ID only). Speech stats remain after Stop,
+reset on next connect. TextTranslation retains the last finished response duration
+(success/failure) separately from the current request, and clears it on reset.
+No disk logs, added inference calls, key access or capture on development Mac.
+Next exercise: mini same public clip, playing before start, v2/auto-English,
+20–30s then Stop capture and copy stats. Offline tests use synthetic clocks.
+
 ## Floating caption lesson — v0.9
 
 User approved a separate floating subtitle window and sentence-separated history,

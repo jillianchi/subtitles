@@ -1,6 +1,6 @@
 # Conversation Companion — live transcription lesson
 
-Version **0.9.1** separates **floating English captions** from the main window’s
+Version **0.9.2** separates **floating English captions** from the main window’s
 sentence-separated history and settings. The movable, fixed-size subtitle window
 stays above ordinary windows and shows the latest excerpt plus previous context.
 There are no speaker labels in floating captions. Speaker detection stays off by
@@ -26,6 +26,44 @@ The user verified capture, Mandarin, live English and improved history on the
 personal Mac mini. The new window has passed native build and offline checks;
 its placement, readability and full-screen behavior still need mini testing.
 Speaker accuracy, language quality and end-to-end delay are not established.
+
+## Diagnose Mandarin delay — v0.9.2
+
+Open **Live history & settings → Timing check · Mandarin delay**. It includes
+visible latest Mandarin and a **Copy timing summary** button. No extra requests
+are made, and copying includes only timing numbers/model IDs, without transcript,
+audio or credentials. Session statistics reset when starting a new speech test;
+peaks, partial freshness and the last finished English request remain after Stop.
+
+For one comparable run:
+
+1. Keep experimental speaker labels OFF (v2) and Automatic English ON.
+2. Play the public Mandarin clip, then start transcription, so initial silence
+   doesn't dominate the first-partial timing. Let it play for 20–30 seconds.
+3. Click **Stop capture**, then **Copy timing summary** and share those numbers.
+   Also note roughly how late Mandarin looked against the spoken video.
+
+**Ready → send start** measures from a complete PCM chunk becoming available on
+the capture queue through the main-actor handoff, local queue and serialization.
+It excludes the initial 100 ms chunk collection and earlier capture/OS buffering.
+**Socket-send call** measures local async-send completion, which is not proof of
+server receipt. **Queued audio** includes pending chunks plus the active send;
+one 100 ms chunk is normal, and the peak alone isn't a sustained backlog measure.
+
+**Changed partials**, **first partial**, **average/largest event gaps** and **time
+since last partial at Stop** describe the cadence of incoming Mandarin drafts.
+They include silence and local event handling; they do not measure word-to-text
+latency or isolate OpenRouter, provider processing and network delay. A long gap
+could be silence. No partial events is a missing result, not zero latency.
+**Last finished English request** retains the duration of the last finished
+success/failure, not a cancelled in-flight request. It excludes the scheduling
+wait before that request. Its duration includes transport/model work and local
+response handling; it is not voice-to-English latency.
+
+High local ready-to-send or send-call times suggest investigating app/transport
+backlog. Low local times with visibly late Mandarin leave capture buffering,
+network, router, speech service and event handling as possibilities. These
+numbers guide the next experiment; they don't establish a model as the cause.
 
 ## First try: free local layout preview
 
@@ -115,7 +153,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.9.1) is shown at the top of Live history & settings. If there is still
+The current version (0.9.2) is shown at the top of Live history & settings. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.
@@ -495,6 +533,8 @@ bash test_speech_core.sh
   preview, with no speaker inference or additional model requests.
 - `Sources/ConversationHistory.swift`: speaker turns, source/result alignment,
   timestamps, revision handling and bounded in-memory history.
+- `Sources/SpeechTiming.swift` and `Sources/SpeechTimingView.swift`: numeric,
+  in-memory upload/partial-event timing and a transcript-free copy summary.
 - `Sources/RealtimeTranscription.swift`: authenticated WebSocket, bounded upload
   queue, incoming text, connection timeout, cancellation and test duration cap.
 - `Sources/TranslationProtocol.swift`: bounded source snapshots, translation

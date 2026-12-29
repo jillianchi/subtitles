@@ -10,6 +10,7 @@ xcrun swiftc -parse-as-library -swift-version 6 \
   "$translator_dir/Sources/SubtitlePresentation.swift" \
   "$translator_dir/Sources/CaptionLayout.swift" \
   "$translator_dir/Sources/SpeechProtocol.swift" \
+  "$translator_dir/Sources/SpeechTiming.swift" \
   "$translator_dir/Sources/TranslationProtocol.swift" \
   "$translator_dir/Sources/ConversationHistory.swift" \
   "$translator_dir/Sources/RollingTranslationPolicy.swift" \

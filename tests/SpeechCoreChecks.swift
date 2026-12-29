@@ -3,6 +3,40 @@ import Foundation
 @main
 struct SpeechCoreChecks {
     @MainActor static func main() throws {
+        // Synthetic monotonic clocks separate UI handoff/queue from the local
+        // send await. They deliberately cannot measure acoustic/model latency.
+        var speechTiming = SpeechTiming()
+        precondition(speechTiming.firstPartialAfterSendSeconds == nil)
+        precondition(speechTiming.averagePartialGapSeconds == nil)
+        precondition(speechTiming.summary(at: 0).contains("not measured"))
+        speechTiming.enqueued(readyAt: 10, at: 10.05)
+        speechTiming.queued(bytes: ScribeWire.chunkBytes * 3)
+        speechTiming.sendStarted(readyAt: 10, at: 10.2)
+        speechTiming.sendFinished(startedAt: 10.2, at: 10.22)
+        speechTiming.partialChanged(at: 11.2)
+        precondition(abs(speechTiming.peakHandoffSeconds - 0.05) < 0.000001)
+        precondition(abs(speechTiming.peakReadyToSendSeconds - 0.2) < 0.000001)
+        precondition(abs(speechTiming.peakSendCallSeconds - 0.02) < 0.000001)
+        precondition(abs(speechTiming.peakOutstandingAudioSeconds - 0.3) < 0.000001)
+        precondition(abs(speechTiming.firstPartialAfterSendSeconds! - 1) < 0.000001)
+        precondition(speechTiming.averagePartialGapSeconds == nil) // One event is not a cadence.
+        speechTiming.partialChanged(at: 11.7)
+        speechTiming.partialChanged(at: 13.2)
+        speechTiming.sendStarted(readyAt: 14, at: 14.01)
+        speechTiming.sendFinished(startedAt: 14.01, at: 14.02)
+        precondition(speechTiming.partialUpdates == 3 && speechTiming.sendsStarted == 2)
+        precondition(abs(speechTiming.averagePartialGapSeconds! - 1) < 0.000001)
+        precondition(abs(speechTiming.largestPartialGapSeconds! - 1.5) < 0.000001)
+        precondition(abs(speechTiming.peakReadyToSendSeconds - 0.2) < 0.000001)
+        speechTiming.stopped(at: 15) // Stop freezes event freshness and retains peaks.
+        speechTiming.stopped(at: 50) // A second Stop must not extend the measured session.
+        precondition(abs(speechTiming.partialAge(at: 100)! - 1.8) < 0.000001)
+        precondition(speechTiming.outstandingAudioSeconds == 0)
+        precondition(abs(speechTiming.peakOutstandingAudioSeconds - 0.3) < 0.000001)
+        precondition(SpeechTiming().sendsStarted == 0 && SpeechTiming().lastPartialAt == nil)
+        precondition(SpeechTiming.milliseconds(0.125) == "125 ms")
+        print("Speech timing checks passed: local stage separation, gap arithmetic, missing values and retained peaks. Synthetic clocks only.")
+
         // Newly returned English, including a negation correction, is visible
         // synchronously: no timer, sleep or second event is needed to flush it.
         var subtitles = SubtitlePresentation()

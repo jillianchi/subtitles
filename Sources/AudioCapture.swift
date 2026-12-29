@@ -21,11 +21,11 @@ final class AudioMeterOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unche
     private var pcmPending = Data()
     private let onReading: @Sendable (AudioReading) -> Void
     private let onError: @Sendable (String) -> Void
-    private let onPCM: (@Sendable (Data) -> Void)?
+    private let onPCM: (@Sendable (CapturedAudioChunk) -> Void)?
 
     init(onReading: @escaping @Sendable (AudioReading) -> Void,
          onError: @escaping @Sendable (String) -> Void,
-         onPCM: (@Sendable (Data) -> Void)? = nil) {
+         onPCM: (@Sendable (CapturedAudioChunk) -> Void)? = nil) {
         self.onReading = onReading
         self.onError = onError
         self.onPCM = onPCM
@@ -68,7 +68,8 @@ final class AudioMeterOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unche
             }
             pcmPending.append(ScribeWire.pcm16(samples))
             while pcmPending.count >= ScribeWire.chunkBytes {
-                onPCM(Data(pcmPending.prefix(ScribeWire.chunkBytes)))
+                onPCM(.init(data: Data(pcmPending.prefix(ScribeWire.chunkBytes)),
+                            readyAt: ProcessInfo.processInfo.systemUptime))
                 pcmPending.removeFirst(ScribeWire.chunkBytes)
             }
         }
@@ -203,7 +204,7 @@ final class AudioCapture: ObservableObject {
             configuration.minimumFrameInterval = CMTime(value: 1, timescale: 1)
             if #available(macOS 15.0, *) { configuration.captureMicrophone = false }
 
-            let sendPCM: (@Sendable (Data) -> Void)?
+            let sendPCM: (@Sendable (CapturedAudioChunk) -> Void)?
             if transcribe {
                 sendPCM = { [weak self] data in
                     Task { @MainActor [weak self] in
@@ -352,6 +353,9 @@ struct SpeechTestView: View {
             Text(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 .frame(height: 18, alignment: .leading)
+            DisclosureGroup("Timing check · Mandarin delay") {
+                SpeechTimingView(transcription: transcription, translation: translation)
+            }.font(.caption)
             DisclosureGroup("Audio settings & diagnostics") {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {

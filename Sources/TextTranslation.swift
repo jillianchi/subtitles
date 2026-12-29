@@ -9,6 +9,7 @@ final class TextTranslation: ObservableObject {
     @Published private(set) var translations: [String: String] = [:]
     @Published private(set) var response: TranslationResponse?
     @Published private(set) var elapsedSeconds: Double?
+    @Published private(set) var lastFinishedElapsedSeconds: Double?
     @Published private(set) var status = "Ready for English updates when speech starts, or a manual translation."
     private var task: Task<Void, Never>?
     private var session: URLSession?
@@ -84,6 +85,7 @@ final class TextTranslation: ObservableObject {
                 if !self.english.isEmpty { self.status += " Previous English remains visible with its original source snapshot." }
             }
             guard let self, self.generation == token else { return }
+            self.lastFinishedElapsedSeconds = self.elapsedSeconds
             self.isRequesting = false
             self.task = nil
             self.session = nil
@@ -109,6 +111,7 @@ final class TextTranslation: ObservableObject {
         translations = [:]
         response = nil
         elapsedSeconds = nil
+        lastFinishedElapsedSeconds = nil
         status = "Ready for English updates when speech starts, or a manual translation."
     }
 }
