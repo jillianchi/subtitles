@@ -6,6 +6,8 @@ mkdir -p "$build_dir/module-cache"
 xcrun swiftc -parse-as-library -swift-version 6 \
   -target "$(uname -m)-apple-macosx14.0" \
   -module-cache-path "$build_dir/module-cache" \
+  -framework NaturalLanguage \
+  "$translator_dir/Sources/CaptionLayout.swift" \
   "$translator_dir/Sources/SpeechProtocol.swift" \
   "$translator_dir/Sources/TranslationProtocol.swift" \
   "$translator_dir/Sources/ConversationHistory.swift" \

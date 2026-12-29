@@ -1,7 +1,7 @@
 # Conversation Companion — live transcription lesson
 
 The app has a **real audio test** and a separate **text simulation** tab.
-Version **0.6.1** adds timestamped conversation history, automatic English per row
+Version **0.6.2** adds timestamped conversation history, automatic English per row
 and **experimental speaker labels** using ElevenLabs Scribe v3 Live through
 OpenRouter. Speaker labels default OFF, using the earlier v2 baseline; enable
 them explicitly to compare the experimental v3 speech path. The speech
@@ -92,7 +92,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.6.1) is shown at the bottom of the real-audio tab. If there is still
+The current version (0.6.2) is shown at the bottom of the real-audio tab. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.
@@ -185,7 +185,7 @@ References checked for this lesson:
 
 ## Automatic English during speech
 
-In version 0.6.1, keep **Automatic English during speech** checked, select the
+In version 0.6.2, keep **Automatic English during speech** checked, select the
 browser and click **Start transcription…**. The start notice covers both audio
 upload and repeated text-model requests. Test a public Mandarin conversation
 with two distinct voices for 20–30 seconds.
@@ -236,6 +236,26 @@ Translations still return as whole responses, not word-by-word streaming. On
 disconnect, untranslated rows stay marked as unavailable rather than silently
 completing more paid requests.
 
+### Readable captions without inventing speakers
+
+V0.6.2 fixes the long-paragraph display seen in the v2 test. The latest caption
+shows only the last two short text sections. **Full translation for this caption**
+expands the rest, even if later revisions mean it no longer matches a history
+row. History shows every sentence of each available translation with visible
+breaks. A single provider commit can still contain a long conversation.
+
+Formatting uses macOS's built-in NaturalLanguage sentence tokenizer locally,
+with a 220-character display-section bound for unpunctuated speech. Decimal
+numbers and the original source/English are preserved; it adds no model calls
+and doesn't change the request schedule or speech model. Display sections have
+no separate timestamps, speaker identities or inferred Mandarin/English word
+alignment. The source disclosure covers the whole original translated chunk.
+
+Sentence boundaries are not speaker turns. V2 supplies no voice labels, so
+Unknown is expected. Only the optional v3 test can supply estimated speaker
+identities; its latency and compatibility remain to be established. Formatting
+cannot recover that information from the screenshot's text alone.
+
 ### Compare speech delay separately
 
 Since the user also observes delayed Mandarin, scheduling alone cannot explain
@@ -280,7 +300,7 @@ This lesson connects the text output of speech recognition to a text model:
 Browser audio → Scribe → Mandarin transcript → manual snapshot → English
 ```
 
-To isolate one manual request in version 0.6.1:
+To isolate one manual request in version 0.6.2:
 
 1. Start transcription and play 10–15 seconds of public Mandarin speech.
 2. Click **Disconnect AI** to stop the time-based speech connection. Its text
@@ -386,6 +406,8 @@ bash test_speech_core.sh
 - `Sources/SpeechProtocol.swift`: local config parsing, PCM16 encoding, Scribe
   event shapes and transcript revisions. Offline checks use fictional keys and
   synthetic samples; no real `.env` or network access is needed.
+- `Sources/CaptionLayout.swift`: local sentence sections and bounded latest
+  preview, with no speaker inference or additional model requests.
 - `Sources/ConversationHistory.swift`: speaker turns, source/result alignment,
   timestamps, revision handling and bounded in-memory history.
 - `Sources/RealtimeTranscription.swift`: authenticated WebSocket, bounded upload

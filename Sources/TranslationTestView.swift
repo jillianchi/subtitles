@@ -32,7 +32,14 @@ struct TranslationTestView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("LATEST ENGLISH · \((caption.translatedTurn ?? caption.turn).timeLabel) · \((caption.translatedTurn ?? caption.turn).speakerLabel)")
                         .font(.caption.bold())
-                    Text(english).font(.title3).textSelection(.enabled)
+                    CaptionSectionsView(english: english, latestOnly: true)
+                    if CaptionLayout.sections(english).count > 2 {
+                        Text("Latest two text sections · expand below to read the rest")
+                            .font(.caption).foregroundStyle(.secondary)
+                        DisclosureGroup("Full translation for this caption") {
+                            CaptionSectionsView(english: english)
+                        }.font(.callout)
+                    }
                     Text("Most recent live caption received; it can lag behind speech. It stays visible while the next update is processed.")
                         .font(.caption).foregroundStyle(.secondary)
                     DisclosureGroup("Caption's Mandarin source") {
@@ -60,11 +67,14 @@ struct TranslationTestView: View {
                                     Text(entry.turn.isProvisional ? "LIVE · MAY CHANGE" : "COMMITTED")
                                         .foregroundStyle(.secondary)
                                 }.font(.caption)
-                                Text(entry.english ?? (rolling.isSourceActive && rolling.isEnabled &&
+                                if let english = entry.english {
+                                    CaptionSectionsView(english: english)
+                                } else {
+                                    Text(rolling.isSourceActive && rolling.isEnabled &&
                                      (rolling.attempts < RollingTranslationPolicy.limit || translation.isRequesting)
-                                     ? "Waiting for English · newer speech has priority" : "English unavailable · automatic translation off, stopped or at limit"))
-                                    .font(.title3).textSelection(.enabled)
-                                    .foregroundStyle(entry.english == nil ? .secondary : .primary)
+                                     ? "Waiting for English · newer speech has priority" : "English unavailable · automatic translation off, stopped or at limit")
+                                        .font(.title3).foregroundStyle(.secondary)
+                                }
                                 if entry.turn.awaitingSpeakers {
                                     Text("Speaker labels pending or unavailable").font(.caption2).foregroundStyle(.secondary)
                                 }
@@ -91,7 +101,7 @@ struct TranslationTestView: View {
                     if enabled { proxy.scrollTo("history-bottom", anchor: .bottom) }
                 }
             }
-            Text("Speaker labels are voice estimates, not Zoom names, and can be corrected. ~ timestamps mark approximate receipt time when audio timing is unavailable. History stays in memory for this test; a new speech test clears it.")
+            Text("Sentence breaks are for reading, not speaker changes. Unknown means speaker information was not supplied. Speaker detection must be enabled to test voice labels; they are estimates, not Zoom names. ~ timestamps mark approximate receipt time. A new speech test clears history.")
                 .font(.caption).foregroundStyle(.secondary)
             if let snapshot = translation.snapshot {
                 DisclosureGroup("Most recent translation request and source") {
@@ -149,6 +159,22 @@ struct TranslationTestView: View {
             }
             Text("English matches the source snapshot shown above and can lag behind new speech. Provisional words may be revised; recognition and translation can both make mistakes.")
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct CaptionSectionsView: View {
+    let english: String
+    var latestOnly = false
+
+    var body: some View {
+        let sections = latestOnly ? CaptionLayout.latestSections(english) : CaptionLayout.sections(english)
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(sections.enumerated()), id: \.offset) { index, section in
+                if index > 0 { Divider() }
+                Text(section).font(.title3).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 }

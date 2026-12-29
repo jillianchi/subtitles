@@ -113,7 +113,29 @@ struct SpeechCoreChecks {
         automatic.update(speech)
         precondition(automatic.attempts == 1 && !automatic.isSourceActive)
         try checkSpeakerHistory()
+        checkCaptionLayout()
         print("Speech/translation checks passed, including latest-text scheduling during continuous updates, no overlap/repeated input, attempt limits, and failure/disconnect gating. No .env, audio capture or network used.")
+    }
+
+    static func checkCaptionLayout() {
+        let paragraph = "I am 1.6 meters tall. Where are you from? I am from Shanghai. What are your hobbies? I enjoy singing. Do you sing often?"
+        let sections = CaptionLayout.sections(paragraph)
+        precondition(sections.count >= 6)
+        precondition(sections[0] == "I am 1.6 meters tall.") // decimal isn't a sentence break
+        precondition(sections.joined(separator: " ") == paragraph) // full history loses no words
+        let latest = CaptionLayout.latestSections(paragraph)
+        precondition(latest == ["I enjoy singing.", "Do you sing often?"])
+        precondition(!latest.joined().contains("Shanghai")) // live preview doesn't grow forever
+        let noPunctuation = String(repeating: "word ", count: 150).trimmingCharacters(in: .whitespaces)
+        let bounded = CaptionLayout.sections(noPunctuation)
+        precondition(bounded.count > 1 && bounded.allSatisfy { $0.count <= CaptionLayout.maximumCharacters })
+        precondition(bounded.joined(separator: " ") == noPunctuation)
+        let cjk = String(repeating: "字", count: 500)
+        precondition(CaptionLayout.sections(cjk).joined() == cjk)
+        precondition(CaptionLayout.sections(cjk).allSatisfy { $0.count <= CaptionLayout.maximumCharacters })
+        precondition(CaptionLayout.sections("  \n  ").isEmpty)
+        precondition(CaptionLayout.sections("We do not approve.").joined() == "We do not approve.")
+        print("Caption display checks passed: paragraph sentence breaks preserve decimals and words, latest preview stays short, and unpunctuated text remains bounded. Layout only; no speaker inference.")
     }
 
     static func checkSpeakerHistory() throws {

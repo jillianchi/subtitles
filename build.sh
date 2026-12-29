@@ -16,6 +16,7 @@ xcrun swiftc \
   -framework ScreenCaptureKit \
   -framework CoreMedia \
   -framework AudioToolbox \
+  -framework NaturalLanguage \
   "$translator_dir"/Sources/*.swift \
   -o "$app_dir/Contents/MacOS/ConversationCompanion"
 

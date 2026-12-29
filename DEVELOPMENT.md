@@ -32,6 +32,13 @@ Delayed speaker events enrich commits; missing attribution stays Unknown.
 History and the 64-entry translation cache clear for each new speech test; no
 recording or transcript is saved to disk. Follow latest can be disabled.
 
+V0.6.2 addresses the screenshot's one-paragraph display: latest English shows
+only its last two short text sections, with expandable full English and source.
+History keeps the full available translation with sentence breaks. Formatting
+uses macOS NaturalLanguage locally, bounded to 220 chars per display section;
+no request/scheduler/model changes. It doesn't create speaker turns or segment
+word timings. V2 has no attribution, so Unknown remains correct.
+
 Speech diagnostics show first text after first audio send (including any initial
 silence) and last transcript-event freshness. These are not acoustic latency
 measurements. The same model/request controls and limits are retained for text.
