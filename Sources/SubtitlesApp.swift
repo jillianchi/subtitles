@@ -23,6 +23,7 @@ struct SubtitlesView: View {
         .frame(minWidth: 620, minHeight: 440)
         .background(CompanionStyle.canvas)
         .tint(CompanionStyle.accent)
+        .preferredColorScheme(.dark)
         .background(MainWindowRegistration(captions: captions))
         .sheet(isPresented: $showKey) { APIKeyView() }
         .onAppear { captions.stopAI = { [weak capture] in capture?.disconnectAI() } }

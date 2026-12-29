@@ -1,7 +1,7 @@
 # Subtitles
 
 A small macOS app for following speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.12.5.
+playing audio, start a session, and open a floating subtitle bar. Version 0.12.6.
 Requires macOS 14 or later and compatible Apple developer tools.
 
 ## Build and open
@@ -50,21 +50,24 @@ into the app bundle, installer, icon, or Git.
 ## Use
 
 1. Play public audio in a browser on this Mac.
-2. Click the refresh arrow beside the app picker. If necessary, grant audio
-   capture access in System Settings and reopen the app when macOS requests it.
+2. Open the app picker. Available apps load automatically at launch, when you
+   return to Subtitles, and each time you open the picker. If necessary, grant
+   audio capture access in System Settings and reopen when macOS requests it.
 3. The picker shows common browsers, meeting/chat apps, and media players,
    with browsers first. Only running apps exposed by macOS are included. There
    is no full-list option. The shortlist does not detect which app is making sound.
 4. Select the browser and click **Start** to begin immediately.
 5. Click **Show subtitles**. The bar initially sits above the Dock across the screen
    containing the pointer. Drag the background to move it; drag its edges to
-   resize it; the text scales with the available width and height. The horizontal
-   arrows in its footer restore screen width. Later openings restore its position
-   and size.
+   resize it; the text scales with the available width and height.
+   **… → Fit to screen width** restores the default width. Later openings restore
+   its position and size.
 6. **Stop** in the main window disconnects AI and stops local capture.
 
-The bar has small controls for history, full text, Hold/Resume, Stop AI, and
-hiding. Holding or hiding only affects the display; audio/model charges continue.
+The bar keeps History and Stop AI visible. The **…** menu contains fit to screen
+width, full text, Hold/Resume and hiding. Holding or hiding only affects the
+display; audio/model charges continue. The main app uses the same charcoal palette
+as the floating bar.
 The bar's Stop AI control disconnects models but can leave local capture running;
 main-window Stop ends both. Closing the main window or quitting ends the app.
 

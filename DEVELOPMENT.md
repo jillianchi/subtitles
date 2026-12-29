@@ -1,3 +1,17 @@
+## Quieter controls, automatic app list and charcoal theme — v0.12.6
+
+Floating footer keeps History and Stop AI visible; fit width, full text,
+Hold/Resume and Hide move to an overflow menu. Smaller two-slot typography stays.
+Main window uses dark charcoal surfaces and neutral accents to match the bar.
+
+The app list loads on view startup and application activation. Opening its
+popover fetches again, showing loading, permission or empty state as appropriate.
+The explicit refresh button is removed. The same running-app shortlist and
+capture-time revalidation remain; refresh never selects a source or starts
+capture. Existing busy/capture guards prevent list changes during capture.
+Permission preflight never requests access automatically; the grant action stays
+explicit. Runtime picker/menu/contrast review is still needed on the mini.
+
 ## Smaller current text and restored previous line — v0.12.5
 
 User clarifies current subtitle must be smaller than now, plus previous line,

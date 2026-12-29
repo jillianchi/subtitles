@@ -97,7 +97,7 @@ final class AudioCapture: ObservableObject {
     @Published var selectedPID: Int32 = 0
     @Published private(set) var isBusy = false
     @Published private(set) var isCapturing = false
-    @Published private(set) var status = "Refresh to choose an audio app."
+    @Published private(set) var status = "Choose the app playing your audio."
     @Published private(set) var decibels = -60.0
     @Published private(set) var buffers = 0
     @Published private(set) var needsCapturePermission = false
@@ -134,8 +134,9 @@ final class AudioCapture: ObservableObject {
         requestedPermissionThisLaunch = true
         needsCapturePermission = !CGRequestScreenCaptureAccess()
         status = needsCapturePermission
-            ? "Permission requested once. Check System Settings → Privacy & Security → Screen & System Audio Recording, then quit/reopen this app. Load apps will not keep requesting permission."
-            : "Capture permission granted. Click Load / refresh apps."
+            ? "Permission requested once. Check System Settings → Privacy & Security → Screen & System Audio Recording, then quit/reopen this app. Opening the app picker will not request permission again."
+            : "Capture permission granted. Open the app picker to choose your audio source."
+        if !needsCapturePermission { Task { await loadApplications() } }
     }
 
     func openCaptureSettings() {
@@ -159,8 +160,8 @@ final class AudioCapture: ObservableObject {
                 selectedPID = 0
             }
             status = applications.isEmpty
-                ? "macOS returned no named capture apps. Open a browser on this Mac, check capture permission, then refresh."
-                : "Choose the app playing your audio. If it is missing, open it here and refresh."
+                ? "macOS returned no named capture apps. Open a browser on this Mac, check capture permission, then reopen the app picker."
+                : "Choose the app playing your audio. If it is missing, launch it and reopen the app picker."
         } catch {
             applications = []
             selectedPID = 0
@@ -184,7 +185,7 @@ final class AudioCapture: ObservableObject {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
             guard let app = content.applications.first(where: { $0.processID == selectedPID }),
                   let display = content.displays.first else {
-                status = "The app or display is no longer available. Load apps again."
+                status = "The app or display is no longer available. Reopen the app picker."
                 return
             }
             let filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
@@ -305,6 +306,7 @@ struct SpeechTestView: View {
     @ObservedObject var rolling: RollingTranslation
     let configureKey: () -> Void
     @State private var showDiagnostics = false
+    @State private var showApps = false
 
     private var pickerApplications: [SCRunningApplication] {
         return capture.applications.filter {
@@ -320,18 +322,45 @@ struct SpeechTestView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Picker("Audio app", selection: $capture.selectedPID) {
-                    Text("Choose an app").tag(Int32(0))
-                    ForEach(pickerApplications, id: \.processID) { app in
-                        Text(app.applicationName).tag(app.processID)
+                Button { showApps = true } label: {
+                    HStack {
+                        Text(pickerApplications.first(where: { $0.processID == capture.selectedPID })?.applicationName ?? "Choose an app")
+                            .lineLimit(1)
+                        Spacer(minLength: 12)
+                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+                    }.frame(minWidth: 150)
+                }.accessibilityLabel("Audio app")
+                    .disabled(capture.isBusy || capture.isCapturing)
+                    .popover(isPresented: $showApps, arrowEdge: .bottom) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if capture.isBusy {
+                                HStack { ProgressView().controlSize(.small); Text("Finding apps…") }.padding(8)
+                            } else if capture.needsCapturePermission {
+                                Text("Allow audio capture in the main window to list apps.").padding(8)
+                            } else if pickerApplications.isEmpty {
+                                Text("Open a browser, meeting app or media player, then reopen this list.").padding(8)
+                            } else {
+                                ScrollView {
+                                    VStack(spacing: 2) {
+                                        ForEach(pickerApplications, id: \.processID) { app in
+                                            Button {
+                                                capture.selectedPID = app.processID
+                                                showApps = false
+                                            } label: {
+                                                HStack {
+                                                    Text(app.applicationName)
+                                                    Spacer()
+                                                    if capture.selectedPID == app.processID { Image(systemName: "checkmark") }
+                                                }.padding(.horizontal, 10).padding(.vertical, 7)
+                                                    .contentShape(Rectangle())
+                                            }.buttonStyle(.plain)
+                                        }
+                                    }
+                                }.frame(height: min(CGFloat(pickerApplications.count) * 34, 300))
+                            }
+                        }.font(.system(size: 12)).padding(6).frame(width: 260)
+                            .task { await capture.loadApplications() }
                     }
-                }.labelsHidden().accessibilityLabel("Audio app")
-                    .disabled(capture.isBusy || capture.isCapturing)
-                Button { Task { await capture.loadApplications() } } label: {
-                    Image(systemName: "arrow.clockwise")
-                }.help("Load or refresh audio apps")
-                    .accessibilityLabel("Refresh audio apps")
-                    .disabled(capture.isBusy || capture.isCapturing)
                 Button("Start") { startSession() }
                     .buttonStyle(.borderedProminent)
                     .disabled(capture.isBusy || transcription.isConnected || transcription.isConnecting || capture.selectedPID == 0)
@@ -352,7 +381,7 @@ struct SpeechTestView: View {
                     .help("Settings").accessibilityLabel("Settings")
             }.controlSize(.small)
             if !capture.applications.isEmpty && pickerApplications.isEmpty {
-                Text("Open a browser, meeting app or media player, then refresh.")
+                Text("Open a browser, meeting app or media player, then open the app picker.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
             if capture.needsCapturePermission {
@@ -363,7 +392,7 @@ struct SpeechTestView: View {
                 }.controlSize(.small)
             }
             HStack(spacing: 8) {
-                Circle().fill(transcription.isConnected ? Color.green : Color.secondary.opacity(0.4))
+                Circle().fill(transcription.isConnected ? Color.white.opacity(0.85) : Color.secondary.opacity(0.4))
                     .frame(width: 5, height: 5)
                 Text(transcription.isConnected ? "Listening · charges apply" : (transcription.isConnecting ? "Connecting…" : (translation.isRequesting ? "Translating…" : "Not listening")))
                 Spacer()
@@ -378,6 +407,10 @@ struct SpeechTestView: View {
                 .help(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
             TranslationTestView(translation: translation, rolling: rolling, transcript: transcription.transcript)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .task { await capture.loadApplications() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await capture.loadApplications() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .subtitlesDiagnostics)) { _ in
             showDiagnostics = true

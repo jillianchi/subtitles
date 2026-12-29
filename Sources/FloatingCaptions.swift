@@ -128,27 +128,26 @@ struct FloatingCaptionView: View {
                             }.font(.callout).padding(16).frame(width: 340).textSelection(.enabled)
                         }
                     Spacer()
-                    Button { captions.fitToScreen() } label: { Image(systemName: "arrow.left.and.right") }
-                        .help("Fit to screen width").accessibilityLabel("Fit subtitles to screen width")
                     Button { captions.showHistory() } label: { Image(systemName: "clock.arrow.circlepath") }
                         .help("Open history").accessibilityLabel("Open history")
-                    Button {
-                        inspectedText = captions.presentation.current?.text ?? "No subtitle yet"
-                        showFullText = true
-                    } label: { Image(systemName: "text.alignleft") }
-                        .help("Read the full subtitle").accessibilityLabel("Read the full subtitle")
+                    Button { captions.stopAI?() } label: { Image(systemName: "stop.fill") }
+                        .disabled(!captions.aiActive).help("Stop AI").accessibilityLabel("Stop AI")
+                    Menu {
+                        Button("Fit to screen width") { captions.fitToScreen() }
+                        Button("Read full subtitle…") {
+                            inspectedText = captions.presentation.current?.text ?? "No subtitle yet"
+                            showFullText = true
+                        }
+                        Button(captions.presentation.isHeld ? "Resume subtitles" : "Hold subtitles") { captions.toggleHold() }
+                        Divider()
+                        Button("Hide subtitles") { captions.hide() }
+                    } label: { Image(systemName: "ellipsis") }
+                        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                        .help("More subtitle controls").accessibilityLabel("More subtitle controls")
                         .popover(isPresented: $showFullText) {
                             ScrollView { Text(inspectedText).textSelection(.enabled).padding() }
                                 .frame(width: 420, height: 200)
                         }
-                    Button { captions.toggleHold() } label: {
-                        Image(systemName: captions.presentation.isHeld ? "play.fill" : "pause.fill")
-                    }.help(captions.presentation.isHeld ? "Resume with the latest subtitle" : "Hold display; AI and charges continue")
-                        .accessibilityLabel(captions.presentation.isHeld ? "Resume subtitles" : "Hold subtitles")
-                    Button { captions.stopAI?() } label: { Image(systemName: "stop.fill") }
-                        .disabled(!captions.aiActive).help("Stop AI").accessibilityLabel("Stop AI")
-                    Button { captions.hide() } label: { Image(systemName: "xmark") }
-                        .help("Hide subtitles; session continues").accessibilityLabel("Hide subtitles")
                 }.font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).buttonStyle(.plain)
             }
             .padding(.horizontal, 16).padding(.vertical, 6)
