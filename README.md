@@ -62,6 +62,27 @@ does not prove that words can be recognized or translated accurately.
 - **Unsupported sample format:** report the message; the meter currently expects
   the 32-bit floating-point PCM supplied by ScreenCaptureKit.
 
+## Prepare an OpenRouter key for the next lesson
+
+On your personal test Mac, inside this repository:
+
+```sh
+python3 configure_openrouter.py
+```
+
+Paste your key at the hidden Terminal prompt and press Return. Nothing will
+appear while you type or paste. This creates `live-translation/.env` with
+owner-only permissions. The key is plaintext on disk; Git ignores `.env`, so it
+is not copied from your other computer or uploaded. The script refuses to
+overwrite existing configuration. `.env.example` is an empty template only.
+
+Files starting with a dot are normally hidden in Finder. You do not need to
+make the file visible or paste the key into source code or chat.
+
+This prepares configuration only. It makes no network request or API charge;
+the native app does not load the key yet and captions are not connected. The
+next lesson checks realtime API access locally on this test Mac.
+
 ## Read the code
 
 - `Sources/AudioCapture.swift`: app selection, explicit start/stop, audio-only
