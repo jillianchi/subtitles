@@ -160,7 +160,7 @@ final class AudioCapture: ObservableObject {
             }
             status = applications.isEmpty
                 ? "macOS returned no named capture apps. Open a browser on this Mac, check capture permission, then refresh."
-                : "Found \(applications.count) apps. Select the browser playing public audio on this Mac. If it is missing, open it here and refresh."
+                : "Choose the app playing your audio. If it is missing, open it here and refresh."
         } catch {
             applications = []
             selectedPID = 0
@@ -306,13 +306,26 @@ struct SpeechTestView: View {
     let configureKey: () -> Void
     @State private var confirmUpload = false
     @State private var showDiagnostics = false
+    @State private var showAllApps = false
+
+    private var pickerApplications: [SCRunningApplication] {
+        guard !showAllApps else { return capture.applications }
+        return capture.applications.filter {
+            $0.processID == capture.selectedPID || AudioAppSuggestions.priority(for: $0.bundleIdentifier) != nil
+        }.sorted {
+            let left = AudioAppSuggestions.priority(for: $0.bundleIdentifier) ?? 3
+            let right = AudioAppSuggestions.priority(for: $1.bundleIdentifier) ?? 3
+            if left != right { return left < right }
+            return $0.applicationName.localizedCaseInsensitiveCompare($1.applicationName) == .orderedAscending
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Picker("Audio app", selection: $capture.selectedPID) {
                     Text("Choose an app").tag(Int32(0))
-                    ForEach(capture.applications, id: \.processID) { app in
+                    ForEach(pickerApplications, id: \.processID) { app in
                         Text(app.applicationName).tag(app.processID)
                     }
                 }.labelsHidden().accessibilityLabel("Audio app")
@@ -334,6 +347,9 @@ struct SpeechTestView: View {
                     Button("API key…", action: configureKey)
                         .disabled(transcription.isConnected || transcription.isConnecting || translation.isRequesting)
                     Divider()
+                    Toggle("Show all apps", isOn: $showAllApps)
+                        .disabled(capture.isBusy || capture.isCapturing)
+                    Divider()
                     Toggle("Translate automatically", isOn: Binding(get: { rolling.isEnabled }, set: { rolling.setEnabled($0) }))
                     Toggle("Speaker labels (experimental)", isOn: $transcription.speakerLabels)
                         .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
@@ -341,6 +357,10 @@ struct SpeechTestView: View {
                     .menuStyle(.borderlessButton).fixedSize()
                     .help("Settings").accessibilityLabel("Settings")
             }.controlSize(.small)
+            if !capture.applications.isEmpty && pickerApplications.isEmpty {
+                Text("Open a browser or meeting app and refresh, or enable Show all apps in Settings.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            }
             if capture.needsCapturePermission {
                 HStack {
                     Button("Allow audio capture…") { capture.requestCapturePermission() }

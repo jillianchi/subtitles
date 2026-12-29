@@ -1,3 +1,20 @@
+## Short audio-source picker — v0.12.2
+
+User requests fewer irrelevant source apps. Default picker filters the existing
+macOS running-app list by curated bundle identifiers for browsers, meetings/chat
+(including WeChat/Feishu/Tencent Meeting), and media players. Browsers first, then
+meeting apps and media; alphabetical within groups. Include known browser release
+channels but not arbitrary .helper prefixes. Gear → Show all apps reveals the
+original list. Retain a selected nonshortlisted app when hiding the full list so
+PID selection remains valid. No automatic source selection or app launching.
+Empty shortlist has actionable refresh/show-all guidance. Filter is usability,
+not audio activity detection or a capture-compatibility promise. Capture scope,
+permissions, models, continuous-session policy and signing packaging unchanged.
+No new dependencies or test infrastructure for this reversible UI preference.
+Native build/signature, plist and whitespace checks pass. Actual running-app
+filtering, empty-list guidance and retained selection still need mini verification.
+No GUI launch, capture, model calls or credentials accessed on development Mac.
+
 ## Fresh staging for recurring metadata failure — v0.12.1
 
 Mini confirms HEAD5460fe6: earlier exact-attribute cleanup is present but signing
