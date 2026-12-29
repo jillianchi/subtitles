@@ -1,9 +1,12 @@
-# Conversation Companion — audio capture lesson
+# Conversation Companion — live transcription lesson
 
 The app now has a **real audio test** and a separate **text simulation** tab.
-The real test captures selected-application audio and displays its level. It
-does not yet transcribe or translate. The text tab still uses authored captions
-on a timer; those captions are unrelated to captured audio.
+The real tab offers a local audio meter and a separate, explicit **60-second
+Mandarin transcription test** using OpenRouter and ElevenLabs Scribe v2 Realtime.
+English translation is not connected. The text simulation still uses authored
+captions on a timer, unrelated to captured audio. Live transcription code has
+compiled and passed offline checks; live API behavior needs testing on the
+personal Mac mini. The earlier audio meter was verified there by the user.
 
 ## Build and open
 
@@ -62,7 +65,85 @@ does not prove that words can be recognized or translated accurately.
 - **Unsupported sample format:** report the message; the meter currently expects
   the 32-bit floating-point PCM supplied by ScreenCaptureKit.
 
-## Prepare an OpenRouter key for the next lesson
+## Test live Mandarin transcription
+
+First set up `.env` and check realtime catalog access as described below. Then:
+
+1. Quit the old app with Cmd-Q, pull/build/open the new version. Use public
+   Mandarin speech, ideally with reference subtitles for comparison.
+2. Load apps and select the browser. If the meter is already running, click
+   **Stop capture** before starting the separate transcription mode.
+3. Click **Start transcription…**, read the data/cost notice, then click
+   **Send audio & start**. This opens a billable connection and uploads live
+   selected-app audio to OpenRouter and ElevenLabs. There are no API calls just
+   from opening the app, loading apps or starting the local meter.
+4. Let the video play continuously for 10–15 seconds. Watch **Audio chunks sent**
+   and **Partial changes**. The grey provisional text should revise during
+   speech, without requiring you to pause. The provider documents an initial
+   processing threshold of about two seconds of audio; actual delay is unmeasured.
+5. Pause and resume. Scribe's voice activity detection can commit segments at
+   pauses; partial text is displayed before a commit. A committed segment is
+   finalized by the provider, not proof of accurate recognition.
+6. **Disconnect AI** closes the API connection while leaving the local meter
+   active. **Stop capture** closes both. The API connection also automatically
+   closes 60 seconds after session start. Closing the last window/quitting ends
+   the process. Switching to the simulation tab does not stop capture or billing.
+
+Remaining partial text stays labelled provisional when you stop; cancellation
+does not silently finalize it. A new transcription clears the previous display.
+The app keeps a bounded amount of transcript text in memory and writes no
+recording or transcript to disk. Provider-side retention is governed by your
+OpenRouter/ElevenLabs settings, not by this local no-recording behavior.
+
+### Model, protocol and cost
+
+The first candidate is `elevenlabs/scribe-v2-realtime`, a dedicated transcription
+model present in the user's 28-model realtime catalog. It is a test baseline,
+not a claim that it is best. Scribe v3 Live is a newer available option; model
+comparison comes after a working baseline. This integration uses Scribe's native
+WebSocket events through OpenRouter, not chat-completion events.
+
+ScreenCaptureKit supplies 16 kHz mono Float32 samples in this mode. The app
+converts them to signed 16-bit little-endian PCM and sends 100ms chunks. It
+receives `partial_transcript` revisions and `committed_transcript` segments,
+using `language_code=zh`, `audio_format=pcm_16000` and `commit_strategy=vad`.
+Chunk duration is not an end-to-end latency claim.
+
+OpenRouter documents Scribe billing by **session-hour, including silence**.
+Public endpoint metadata reported $0.22/session-hour on 2026-12-29 (about
+$0.0037/minute); rates can change and actual cost should be checked in Activity.
+OpenRouter can also place a balance hold at connection time; a hold is separate
+from the usage charge. This version does not display a measured cost.
+
+The upload queue is bounded to about one second; falling behind closes the
+connection instead of growing delay. Connection attempts time out after 15s.
+There are no automatic reconnects or retries that could unexpectedly restart
+billing or replay audio. Network and provider failures remain visible; the local
+meter may continue, so an active meter alone does not prove AI is connected.
+
+References checked for this lesson:
+
+- [OpenRouter realtime alpha: Scribe, access and billing](https://openrouter.ai/docs/guides/overview/multimodal/realtime#elevenlabs-scribe)
+- [Scribe realtime event protocol](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime)
+- [Partial transcripts and commit strategies](https://elevenlabs.io/docs/eleven-api/guides/how-to/speech-to-text/realtime/transcripts-and-commit-strategies)
+- [Language options](https://elevenlabs.io/docs/eleven-api/guides/how-to/speech-to-text/realtime/language-options)
+
+### If transcription fails
+
+- **Cannot read .env:** keep the app under this repository's `.build` folder.
+  It finds `.env` in the project above that folder; it is not bundled with the
+  app. Run the setup command on the same personal Mac if needed.
+- **HTTP 402/403:** catalog access does not guarantee session admission. Check
+  balance/holds, alpha access, region and applicable account policies in OpenRouter.
+- **Chunks sent but no words:** verify Mandarin speech is audible and the meter
+  moves. Try a 10–15s segment and report the status/counters, without sharing keys.
+- **Input/settings error or disconnected:** retain the status and check OpenRouter
+  Activity. Do not assume silence or a moving meter means recognition succeeded.
+- **Revisions only after a pause:** record that failure. The application's goal
+  requires useful partial updates during continuous speech; do not treat a final
+  transcript as proof of that capability.
+
+## Prepare an OpenRouter key
 
 On your personal test Mac, inside this repository:
 
@@ -79,9 +160,9 @@ overwrite existing configuration. `.env.example` is an empty template only.
 Files starting with a dot are normally hidden in Finder. You do not need to
 make the file visible or paste the key into source code or chat.
 
-This prepares configuration only. It makes no network request or API charge;
-the native app does not load the key yet and captions are not connected. The
-next lesson checks realtime API access locally on this test Mac.
+The setup command makes no network request or API charge. The native app reads
+the key only when you explicitly start transcription. Opening the app does not
+connect to OpenRouter. Environment variables override `.env` when present.
 
 ## Check realtime access (no audio sent)
 
@@ -107,20 +188,25 @@ Offline checks use fictional keys and mocked catalog responses:
 
 ```sh
 python3 -m unittest discover -s tests -v
+bash test_speech_core.sh
 ```
 
 ## Read the code
 
 - `Sources/AudioCapture.swift`: app selection, explicit start/stop, audio-only
-  stream output, RMS level calculation and the real test UI. The audio queue
-  processes samples away from the UI. Only level/count updates reach the main
-  actor, about ten times a second.
+  output, level calculation and the real test UI. It sends every audio sample
+  in transcription mode, while updating the meter about ten times a second.
+- `Sources/SpeechProtocol.swift`: local config parsing, PCM16 encoding, Scribe
+  event shapes and transcript revisions. Offline checks use fictional keys and
+  synthetic samples; no real `.env` or network access is needed.
+- `Sources/RealtimeTranscription.swift`: authenticated WebSocket, bounded upload
+  queue, incoming text, connection timeout, cancellation and test duration cap.
 - `Sources/TranslationDemo.swift`: the original authored text simulation and the
   app's two-tab window. Its 1.2-second pacing is artificial, not translation latency.
 - `build.sh`: compiles Swift and bundles the app using Apple's installed tools.
 
-The next lesson connects arriving audio to speech recognition. We must verify
-progressive audio-input support separately: streaming generated text does not
-establish streaming audio-input support. See `DEVELOPMENT.md` for the goal and
-two-Mac workflow. Real meeting use requires appropriate authorization and data
-handling; outgoing replies remain a future, user-reviewed feature.
+The next milestone is to test live Mandarin transcription on the personal mini,
+then add English translation. Neither accuracy nor real-world delay has been
+measured by the offline tests. See `DEVELOPMENT.md` for the goal and two-Mac
+workflow. Real meeting use requires appropriate authorization and data handling;
+outgoing replies remain a future, user-reviewed feature.

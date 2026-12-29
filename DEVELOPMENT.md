@@ -14,14 +14,17 @@ clearly distinguished from stabilized text.
 ## Current implementation
 
 The user built and opened the text simulation on the personal test Mac.
-The next version adds selected-application audio capture with an audio-level
-meter and buffer counter. It uses ScreenCaptureKit, registers only audio output,
-and makes no microphone, disk-recording or network/model calls. The separate
-text tab remains an authored simulation, unrelated to the real audio.
+The user also verified selected-application audio arriving on the real meter.
+The next version adds an explicit 60-second Mandarin transcription test using
+OpenRouter's realtime alpha and Scribe v2 Realtime. The meter alone stays local;
+transcription requires a separate button and data/cost notice. There is no
+microphone input, screen image output or recording to disk. The separate text
+tab remains an authored simulation, unrelated to the real audio.
 
 Source is built on the development machine without starting capture there.
-Runtime capture and permission behavior must be checked on the personal test
-Mac. No real transcription, translation or latency measurement exists yet.
+Live API behavior must be checked on the personal test Mac. Code compiles and
+offline checks pass, but no real transcription test has run on the development
+Mac. English translation and end-to-end latency measurements are not implemented.
 
 ## Learn one step at a time
 
@@ -60,12 +63,14 @@ session without sharing secrets or private meeting content.
 
 ## Next technical steps
 
-1. Verify the real audio meter on the test Mac, using public browser playback.
-2. Confirm pause/resume changes the meter and Stop ends buffer updates. Capture
-   covers the selected app, potentially all its tabs, rather than one video tab.
-3. Verify a service supports progressively arriving audio; streaming generated
-   text is not evidence of streaming audio input support.
-4. Display rolling translation and measure phrase-to-caption delay, revisions,
+1. Test live Mandarin transcription on the personal mini using public browser
+   playback. Catalog access and local meter input are user-verified; WebSocket
+   admission, sample compatibility and recognition are not yet verified.
+2. Observe partial text changes during continuous speech, then pause/resume and
+   Stop. Confirm Disconnect AI and the test cap close the network connection.
+   Capture covers the selected app, potentially all its tabs.
+3. Add rolling English translation only after examining recognition failures.
+4. Measure phrase-to-caption delay, revisions,
    negations, technical vocabulary and continuity without speaker pauses.
 5. Add a small repeatable quality evaluation with bilingual review.
 

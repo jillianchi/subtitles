@@ -1,0 +1,159 @@
+import Foundation
+import Combine
+
+// A personal native client can keep its local key out of the UI and source.
+// A distributed product needs a separate credential/authentication design.
+private final class SpeechSessionDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+@MainActor
+final class RealtimeTranscription: ObservableObject {
+    @Published private(set) var isConnected = false
+    @Published private(set) var isConnecting = false
+    @Published private(set) var transcript = TranscriptText()
+    @Published private(set) var chunksSent = 0
+    @Published private(set) var status = "Ready for a 60-second Mandarin transcription test."
+    private var socket: URLSessionWebSocketTask?
+    private var urlSession: URLSession?
+    private var receiver: Task<Void, Never>?
+    private var sender: Task<Void, Never>?
+    private var deadline: Task<Void, Never>?
+    private var pending: [Data] = []
+    private var generation = UUID()
+
+    func connect() async throws {
+        stop()
+        let key = try LocalSpeechConfiguration.loadKey()
+        transcript = TranscriptText()
+        chunksSent = 0
+        isConnecting = true
+        status = "Connecting to Scribe through OpenRouter…"
+        let token = generation
+        var request = URLRequest(url: ScribeWire.url)
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        let session = URLSession(configuration: configuration, delegate: SpeechSessionDelegate(), delegateQueue: nil)
+        let connection = session.webSocketTask(with: request)
+        connection.maximumMessageSize = 1_048_576
+        urlSession = session
+        socket = connection
+        // Bound the whole connection attempt; cancel also unblocks receive().
+        deadline = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            guard let self, self.generation == token, self.isConnecting else { return }
+            self.stop(message: "Connection timed out. No automatic retry was made.")
+        }
+        connection.resume()
+        do {
+            let first = try await Self.receiveMessage(connection)
+            guard generation == token else { throw SpeechSetupError.service(status) }
+            guard first.type == "session_started" else {
+                throw SpeechSetupError.service(ScribeWire.safeFailure(first.type))
+            }
+            deadline?.cancel()
+            isConnecting = false
+            isConnected = true
+            status = "Connected. Waiting for captured browser audio and Mandarin words."
+            deadline = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                guard let self, self.generation == token else { return }
+                self.stop(message: "60-second test ended. Connection closed; unfinished text remains provisional. The local meter can continue.")
+            }
+            receiver = Task { [weak self] in
+                do {
+                    while !Task.isCancelled {
+                        let event = try await Self.receiveMessage(connection)
+                        guard let self, self.generation == token else { return }
+                        switch event.type {
+                        case "partial_transcript", "committed_transcript", "committed_transcript_with_timestamps":
+                            try self.transcript.apply(type: event.type, text: event.text)
+                            self.status = "Receiving Mandarin text. Provisional words can change as speech continues."
+                        default:
+                            throw SpeechSetupError.service(ScribeWire.safeFailure(event.type))
+                        }
+                    }
+                } catch {
+                    guard let self, self.generation == token else { return }
+                    self.stop(message: Self.safeError(error, connection: connection))
+                }
+            }
+        } catch {
+            guard generation == token else { throw SpeechSetupError.service(status) }
+            let message = Self.safeError(error, connection: connection)
+            stop(message: message)
+            throw SpeechSetupError.service(message)
+        }
+    }
+
+    private static func receiveMessage(_ connection: URLSessionWebSocketTask) async throws -> (type: String, text: String?) {
+        let message = try await connection.receive()
+        let data: Data
+        switch message {
+        case .string(let text): data = Data(text.utf8)
+        case .data(let bytes): data = bytes
+        @unknown default: throw SpeechSetupError.protocolError
+        }
+        return try ScribeWire.event(data)
+    }
+
+    func enqueue(_ data: Data) {
+        guard isConnected else { return }
+        // Fail visibly rather than accumulating seconds/minutes of stale audio.
+        guard pending.count < 10 else {
+            stop(message: "Upload fell behind by about one second. Connection closed to avoid growing delay; try again on a stable connection.")
+            return
+        }
+        pending.append(data)
+        guard sender == nil, let connection = socket else { return }
+        let token = generation
+        sender = Task { [weak self] in
+            guard let self else { return }
+            defer { if self.generation == token { self.sender = nil } }
+            do {
+                while self.generation == token, !Task.isCancelled, !self.pending.isEmpty {
+                    let chunk = self.pending.removeFirst()
+                    try await connection.send(.string(ScribeWire.audioMessage(chunk)))
+                    guard self.generation == token else { return }
+                    self.chunksSent += 1
+                }
+            } catch {
+                guard self.generation == token else { return }
+                self.stop(message: Self.safeError(error, connection: connection))
+            }
+        }
+    }
+
+    func stop(message: String = "Disconnected. Any unfinished text remains provisional.") {
+        generation = UUID()
+        deadline?.cancel()
+        receiver?.cancel()
+        sender?.cancel()
+        deadline = nil
+        receiver = nil
+        sender = nil
+        pending.removeAll()
+        socket?.cancel(with: .normalClosure, reason: nil)
+        urlSession?.invalidateAndCancel()
+        socket = nil
+        urlSession = nil
+        isConnected = false
+        isConnecting = false
+        status = message
+    }
+
+    private static func safeError(_ error: any Error, connection: URLSessionWebSocketTask) -> String {
+        if let error = error as? SpeechSetupError { return error.localizedDescription }
+        if let response = connection.response as? HTTPURLResponse, response.statusCode != 101 {
+            return "Connection failed (HTTP \(response.statusCode)). Check OpenRouter balance, realtime access and account policies. No automatic retry was made."
+        }
+        return "Realtime connection interrupted. Check OpenRouter Activity and your network. Unfinished text remains provisional; no automatic retry was made."
+    }
+}

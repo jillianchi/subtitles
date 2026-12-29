@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// This first lesson replays authored text. There is no capture or model client.
+// The separate text simulation replays authored text, unrelated to real audio.
 struct CaptionFrame: Sendable {
     let mandarin: String
     let english: String
@@ -142,7 +142,7 @@ struct ContentView: View {
                     }
             }
 
-            Text("These captions are authored text on an artificial timer, unrelated to captured audio or AI. Audio capture started in the other tab continues until you stop it there or quit the app.")
+            Text("These captions are authored text on an artificial timer, unrelated to the real audio or AI in the other tab. Local capture continues until stopped or quit. AI transcription also ends after its 60-second test.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -166,7 +166,7 @@ struct TranslationDemoApp: App {
     @NSApplicationDelegateAdaptor(AppLifecycle.self) private var lifecycle
 
     var body: some Scene {
-        WindowGroup("Conversation Companion — Audio Test") {
+        WindowGroup("Conversation Companion — Speech Test") {
             TabView {
                 AudioCaptureView()
                     .tabItem { Label("Real audio test", systemImage: "waveform") }
@@ -174,7 +174,7 @@ struct TranslationDemoApp: App {
                     .tabItem { Label("Text simulation", systemImage: "text.bubble") }
             }
         }
-        .defaultSize(width: 760, height: 650)
+        .defaultSize(width: 800, height: 860)
         .windowResizability(.contentMinSize)
     }
 }

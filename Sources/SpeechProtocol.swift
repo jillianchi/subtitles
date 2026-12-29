@@ -1,0 +1,126 @@
+import Foundation
+
+enum SpeechSetupError: LocalizedError {
+    case configuration, invalidKey, protocolError, service(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .configuration: "Cannot read project .env. Run python3 configure_openrouter.py in live-translation on this Mac."
+        case .invalidKey: "Set exactly one valid OPENROUTER_API_KEY in .env. Do not share the key."
+        case .protocolError: "Unexpected realtime response. The alpha API may have changed."
+        case .service(let message): message
+        }
+    }
+}
+
+enum LocalSpeechConfiguration {
+    static func key(in text: String) throws -> String {
+        let values = text.components(separatedBy: .newlines).compactMap { line -> String? in
+            let parts = line.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2, parts[0].trimmingCharacters(in: .whitespaces) == "OPENROUTER_API_KEY" else { return nil }
+            var value = parts[1].trimmingCharacters(in: .whitespaces)
+            if value.count >= 2, let first = value.first, first == value.last, first == "\"" || first == "'" {
+                value = String(value.dropFirst().dropLast())
+            }
+            return value
+        }
+        guard values.count == 1, let key = values.first,
+              !key.isEmpty, key.utf8.allSatisfy({ $0 > 32 && $0 < 127 }) else {
+            throw SpeechSetupError.invalidKey
+        }
+        return key
+    }
+
+    static func loadKey() throws -> String {
+        if let environment = ProcessInfo.processInfo.environment["OPENROUTER_API_KEY"], !environment.isEmpty {
+            return try key(in: "OPENROUTER_API_KEY=\(environment)")
+        }
+        // build.sh puts this app at <project>/.build/Conversation Companion.app.
+        // Keep the key outside the app bundle; never copy it into a build or Git.
+        let path = Bundle.main.bundleURL.deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent(".env")
+        guard let values = try? path.resourceValues(forKeys: [.isSymbolicLinkKey, .fileSizeKey]),
+              values.isSymbolicLink != true, (values.fileSize ?? Int.max) < 65_536,
+              let text = try? String(contentsOf: path, encoding: .utf8) else {
+            throw SpeechSetupError.configuration
+        }
+        return try key(in: text)
+    }
+}
+
+enum ScribeWire {
+    static let model = "elevenlabs/scribe-v2-realtime"
+    static let sampleRate = 16_000
+    static let chunkBytes = 3_200 // 100ms of mono 16-bit PCM.
+
+    static var url: URL {
+        var components = URLComponents(string: "wss://openrouter.ai/api/alpha/realtime")!
+        components.queryItems = [
+            URLQueryItem(name: "model", value: model),
+            URLQueryItem(name: "language_code", value: "zh"),
+            URLQueryItem(name: "audio_format", value: "pcm_16000"),
+            URLQueryItem(name: "commit_strategy", value: "vad"),
+        ]
+        return components.url!
+    }
+
+    static func pcm16(_ samples: [Float]) -> Data {
+        var result = Data(capacity: samples.count * 2)
+        for sample in samples {
+            let value = sample.isFinite ? max(-1, min(1, sample)) : 0
+            let integer = Int16(max(-32768, min(32767, (Double(value) * 32768).rounded())))
+            let bits = UInt16(bitPattern: integer)
+            result.append(UInt8(truncatingIfNeeded: bits))
+            result.append(UInt8(truncatingIfNeeded: bits >> 8))
+        }
+        return result
+    }
+
+    static func audioMessage(_ data: Data) throws -> String {
+        let message: [String: Any] = [
+            "message_type": "input_audio_chunk",
+            "audio_base_64": data.base64EncodedString(),
+            "sample_rate": sampleRate,
+            "commit": false,
+        ]
+        return String(decoding: try JSONSerialization.data(withJSONObject: message), as: UTF8.self)
+    }
+
+    static func event(_ data: Data) throws -> (type: String, text: String?) {
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let type = object["message_type"] as? String else { throw SpeechSetupError.protocolError }
+        return (type, object["text"] as? String)
+    }
+
+    static func safeFailure(_ type: String) -> String {
+        switch type {
+        case "auth_error": "The service rejected authentication. Check your key locally."
+        case "quota_exceeded", "quota_exceeded_error": "The service reported a quota or balance limit. Check OpenRouter Activity."
+        case "rate_limited", "rate_limited_error", "throttled_error": "The service rate limited this session. Wait before retrying."
+        case "input_error", "invalid_request", "invalid_request_error", "chunk_size_exceeded": "The service rejected the audio or session settings. Check OpenRouter Activity for format/language errors."
+        default: "The transcription service reported an error. Check OpenRouter Activity; no automatic retry was made."
+        }
+    }
+}
+
+struct TranscriptText: Sendable {
+    private(set) var committed = ""
+    private(set) var partial = ""
+    private(set) var partialUpdates = 0
+    private(set) var committedSegments = 0
+
+    mutating func apply(type: String, text: String?) throws {
+        guard let text, text.count <= 20_000 else { throw SpeechSetupError.protocolError }
+        if type == "partial_transcript" {
+            if partial != text { partialUpdates += 1 }
+            partial = text // Replace revisions; do not append duplicated interim words.
+        } else if type == "committed_transcript" || type == "committed_transcript_with_timestamps" {
+            if !text.isEmpty {
+                committed += (committed.isEmpty ? "" : "\n") + text
+                committed = String(committed.suffix(20_000))
+                committedSegments += 1
+            }
+            partial = ""
+        }
+    }
+}

@@ -11,18 +11,23 @@ struct AudioReading: Sendable {
 }
 
 // ScreenCaptureKit delivers samples on this object's serial queue, away from UI work.
-// Only that queue accesses the meter counters. Callbacks carry values, not audio.
+// Only that queue accesses the meter/PCM state. Callbacks pass value copies,
+// never the system's sample buffer references.
 final class AudioMeterOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     let queue = DispatchQueue(label: "conversation-companion.audio-meter")
     private var buffers = 0
     private var lastUpdate: UInt64 = 0
+    private var pcmPending = Data()
     private let onReading: @Sendable (AudioReading) -> Void
     private let onError: @Sendable (String) -> Void
+    private let onPCM: (@Sendable (Data) -> Void)?
 
     init(onReading: @escaping @Sendable (AudioReading) -> Void,
-         onError: @escaping @Sendable (String) -> Void) {
+         onError: @escaping @Sendable (String) -> Void,
+         onPCM: (@Sendable (Data) -> Void)? = nil) {
         self.onReading = onReading
         self.onError = onError
+        self.onPCM = onPCM
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer,
@@ -30,18 +35,20 @@ final class AudioMeterOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unche
         guard outputType == .audio, sampleBuffer.isValid else { return }
         buffers += 1
         let now = DispatchTime.now().uptimeNanoseconds
-        guard now - lastUpdate >= 100_000_000 else { return }
-        lastUpdate = now
+        let shouldReport = now - lastUpdate >= 100_000_000
+        guard shouldReport || onPCM != nil else { return }
+        if shouldReport { lastUpdate = now }
 
         // SCK supplies linear PCM. Copy this buffer only to compute a level;
-        // neither samples nor transcripts are retained or written to disk.
+        // Meter-only mode never sends samples. Transcription mode also converts
+        // every buffer, not only the ten per second used for meter updates.
         guard let description = CMSampleBufferGetFormatDescription(sampleBuffer),
               let format = CMAudioFormatDescriptionGetStreamBasicDescription(description),
               format.pointee.mFormatID == kAudioFormatLinearPCM,
               format.pointee.mFormatFlags & kAudioFormatFlagIsFloat != 0,
               format.pointee.mBitsPerChannel == 32,
               let block = CMSampleBufferGetDataBuffer(sampleBuffer) else {
-            onReading(.init(decibels: -60, buffers: buffers, formatSupported: false))
+            if shouldReport { onReading(.init(decibels: -60, buffers: buffers, formatSupported: false)) }
             return
         }
         let byteCount = CMBlockBufferGetDataLength(block)
@@ -52,6 +59,19 @@ final class AudioMeterOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unche
                                        destination: $0.baseAddress!)
         }
         guard status == kCMBlockBufferNoErr else { return }
+        if let onPCM {
+            guard format.pointee.mSampleRate == Double(ScribeWire.sampleRate),
+                  format.pointee.mChannelsPerFrame == 1 else {
+                if shouldReport { onReading(.init(decibels: -60, buffers: buffers, formatSupported: false)) }
+                return
+            }
+            pcmPending.append(ScribeWire.pcm16(samples))
+            while pcmPending.count >= ScribeWire.chunkBytes {
+                onPCM(Data(pcmPending.prefix(ScribeWire.chunkBytes)))
+                pcmPending.removeFirst(ScribeWire.chunkBytes)
+            }
+        }
+        guard shouldReport else { return }
         let energy = samples.reduce(0.0) { sum, sample in
             let value = Double(sample)
             return sum + (value.isFinite ? value * value : 0)
@@ -68,6 +88,7 @@ final class AudioMeterOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unche
 
 @MainActor
 final class AudioCapture: ObservableObject {
+    let transcription = RealtimeTranscription()
     @Published private(set) var applications: [SCRunningApplication] = []
     @Published var selectedPID: Int32 = 0
     @Published private(set) var isBusy = false
@@ -101,7 +122,7 @@ final class AudioCapture: ObservableObject {
         }
     }
 
-    func start() async {
+    func start(transcribe: Bool = false) async {
         guard !isBusy, !isCapturing, selectedPID != 0 else { return }
         isBusy = true
         defer { isBusy = false }
@@ -118,17 +139,30 @@ final class AudioCapture: ObservableObject {
                 return
             }
             let filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
+            if transcribe { try await transcription.connect() }
             let configuration = SCStreamConfiguration()
             configuration.capturesAudio = true
             configuration.excludesCurrentProcessAudio = true
-            configuration.sampleRate = 48_000
-            configuration.channelCount = 2
+            // ScreenCaptureKit performs the resampling/downmix for STT mode.
+            configuration.sampleRate = transcribe ? ScribeWire.sampleRate : 48_000
+            configuration.channelCount = transcribe ? 1 : 2
             // The stream API uses a display filter, but no screen output is registered.
             configuration.width = 2
             configuration.height = 2
             configuration.minimumFrameInterval = CMTime(value: 1, timescale: 1)
             if #available(macOS 15.0, *) { configuration.captureMicrophone = false }
 
+            let sendPCM: (@Sendable (Data) -> Void)?
+            if transcribe {
+                sendPCM = { [weak self] data in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.session == token else { return }
+                        self.transcription.enqueue(data)
+                    }
+                }
+            } else {
+                sendPCM = nil
+            }
             let meter = AudioMeterOutput(onReading: { [weak self] reading in
                 Task { @MainActor [weak self] in
                     guard let self, self.session == token else { return }
@@ -137,6 +171,9 @@ final class AudioCapture: ObservableObject {
                     self.status = reading.formatSupported
                         ? "Receiving audio buffers. Pause and resume the video to check the level."
                         : "Audio arrived, but its sample format is unsupported by this meter."
+                    if !reading.formatSupported && self.transcription.isConnected {
+                        self.transcription.stop(message: "Unsupported capture format. Connection closed without sending those samples.")
+                    }
                 }
             }, onError: { [weak self] message in
                 Task { @MainActor [weak self] in
@@ -147,8 +184,9 @@ final class AudioCapture: ObservableObject {
                     self.output = nil
                     self.decibels = -60
                     self.status = "Capture stopped: \(message)"
+                    self.transcription.stop(message: "Audio capture stopped; realtime connection closed. Unfinished text remains provisional.")
                 }
-            })
+            }, onPCM: sendPCM)
             let capture = SCStream(filter: filter, configuration: configuration, delegate: meter)
             try capture.addStreamOutput(meter, type: .audio, sampleHandlerQueue: meter.queue)
             output = meter
@@ -161,6 +199,7 @@ final class AudioCapture: ObservableObject {
             isCapturing = true
             if buffers == 0 { status = "Capture started; waiting for audio buffers. Play an unmuted video in the selected browser." }
         } catch {
+            transcription.stop(message: "Could not start transcription/capture: \(error.localizedDescription)")
             session = UUID()
             stream = nil
             output = nil
@@ -170,6 +209,7 @@ final class AudioCapture: ObservableObject {
 
     func stop() async {
         guard !isBusy else { return }
+        transcription.stop()
         isBusy = true
         defer { isBusy = false }
         session = UUID()
@@ -193,47 +233,106 @@ struct AudioCaptureView: View {
     @StateObject private var capture = AudioCapture()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Real browser audio · capture test").font(.title2.bold())
-            Text("Open Safari, Chrome or another browser on this same Mac and play a public YouTube video. Then load apps and select that browser. This checks audio capture; transcription and translation come next.")
-                .foregroundStyle(.secondary)
-            HStack {
-                Button("Load / refresh apps") { Task { await capture.loadApplications() } }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text("Browser audio → Mandarin text").font(.title2.bold())
+                Text("Open a public Mandarin YouTube video on this same Mac, load apps and select its browser. Choose the local meter or a 60-second transcription test. English translation comes next.")
+                    .foregroundStyle(.secondary)
+                HStack {
+                    Button("Load / refresh apps") { Task { await capture.loadApplications() } }
+                        .disabled(capture.isBusy || capture.isCapturing)
+                    Picker("Source", selection: $capture.selectedPID) {
+                        Text("Choose an app").tag(Int32(0))
+                        ForEach(capture.applications, id: \.processID) { app in
+                            Text("\(app.applicationName) (\(app.processID))").tag(app.processID)
+                        }
+                    }
                     .disabled(capture.isBusy || capture.isCapturing)
-                Picker("Source", selection: $capture.selectedPID) {
-                    Text("Choose an app").tag(Int32(0))
-                    ForEach(capture.applications, id: \.processID) { app in
-                        Text("\(app.applicationName) (\(app.processID))").tag(app.processID)
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text(capture.isCapturing ? "LISTENING TO SELECTED APP" : "NOT CAPTURING")
+                        Spacer()
+                        Text(String(format: "%.0f dBFS", capture.decibels)).monospacedDigit()
+                    }
+                    .font(.caption.weight(.semibold))
+                    ProgressView(value: (capture.decibels + 60) / 60)
+                        .accessibilityLabel("Audio level")
+                    Text("\(capture.buffers) audio buffers received").font(.caption).monospacedDigit()
+                    Text(capture.status).font(.callout).textSelection(.enabled)
+                        .frame(minHeight: 65, alignment: .topLeading)
+                }
+                .padding(20)
+                .background(.background, in: RoundedRectangle(cornerRadius: 12))
+                HStack {
+                    Button("Start audio meter") { Task { await capture.start() } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(capture.isBusy || capture.isCapturing || capture.selectedPID == 0)
+                    Button("Stop capture") { Task { await capture.stop() } }
+                        .disabled(capture.isBusy || !capture.isCapturing)
+                    if capture.isBusy { ProgressView().controlSize(.small) }
+                }
+                SpeechTestView(capture: capture, transcription: capture.transcription)
+                Text("Capture covers the selected app, potentially all tabs/windows. No microphone, screen image output or recording to disk. The meter stays local; Start transcription sends audio to OpenRouter and ElevenLabs.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(28)
+        }
+        .frame(minWidth: 700, minHeight: 600)
+    }
+}
+
+@MainActor
+struct SpeechTestView: View {
+    @ObservedObject var capture: AudioCapture
+    @ObservedObject var transcription: RealtimeTranscription
+    @State private var confirmUpload = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Divider()
+            Text("LIVE MANDARIN TRANSCRIPTION · 60-SECOND TEST")
+                .font(.caption.weight(.semibold))
+            Text("Scribe v2 Realtime via OpenRouter · Mandarin (zh)")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button("Start transcription…") { confirmUpload = true }
+                    .disabled(capture.isBusy || capture.isCapturing || capture.selectedPID == 0)
+                Button("Disconnect AI") { transcription.stop() }
+                    .disabled(!transcription.isConnected && !transcription.isConnecting)
+                Spacer()
+                Text(transcription.isConnected ? "AI CONNECTION OPEN · BILLING ACTIVE" : "AI DISCONNECTED")
+                    .font(.caption.bold())
+                    .foregroundStyle(transcription.isConnected ? .orange : .secondary)
+            }
+            Text(transcription.status).font(.caption).textSelection(.enabled)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !transcription.transcript.committed.isEmpty {
+                        Text(transcription.transcript.committed).textSelection(.enabled)
+                    }
+                    if !transcription.transcript.partial.isEmpty {
+                        Text(transcription.transcript.partial).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text("Provisional · can change; stopping does not finalize it")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if transcription.transcript.committed.isEmpty && transcription.transcript.partial.isEmpty {
+                        Text("Mandarin words will appear here. English translation is not connected yet.")
+                            .foregroundStyle(.secondary)
                     }
                 }
-                .disabled(capture.isBusy || capture.isCapturing)
+                .font(.title3)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text(capture.isCapturing ? "LISTENING TO SELECTED APP" : "NOT CAPTURING")
-                    Spacer()
-                    Text(String(format: "%.0f dBFS", capture.decibels)).monospacedDigit()
-                }
-                .font(.caption.weight(.semibold))
-                ProgressView(value: (capture.decibels + 60) / 60)
-                    .accessibilityLabel("Audio level")
-                Text("\(capture.buffers) audio buffers received").font(.caption).monospacedDigit()
-                Text(capture.status).font(.callout).textSelection(.enabled)
-                    .frame(minHeight: 65, alignment: .topLeading)
-            }
-            .padding(20)
-            .background(.background, in: RoundedRectangle(cornerRadius: 12))
-            HStack {
-                Button("Start audio meter") { Task { await capture.start() } }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(capture.isBusy || capture.isCapturing || capture.selectedPID == 0)
-                Button("Stop capture") { Task { await capture.stop() } }
-                    .disabled(capture.isBusy || !capture.isCapturing)
-                if capture.isBusy { ProgressView().controlSize(.small) }
-            }
-            Text("macOS may request Screen & System Audio Recording access. Capture covers audio from the selected app, potentially all its tabs/windows. No microphone, screen image output, disk recording or network requests are used by this test.")
-                .font(.caption).foregroundStyle(.secondary)
+            .frame(height: 140)
+            Text("Audio chunks sent: \(transcription.chunksSent) · Partial changes: \(transcription.transcript.partialUpdates) · Committed segments: \(transcription.transcript.committedSegments)")
+                .font(.caption).monospacedDigit()
         }
-        .padding(28)
+        .alert("Send public browser audio?", isPresented: $confirmUpload) {
+            Button("Cancel", role: .cancel) {}
+            Button("Send audio & start") { Task { await capture.start(transcribe: true) } }
+        } message: {
+            Text("This sends live audio from the selected app (potentially all its tabs) to OpenRouter and ElevenLabs using your local key. Charges apply by connection time, including silence. The connection automatically closes after 60 seconds. Use public test audio. Nothing is recorded to disk by this app.")
+        }
     }
 }
