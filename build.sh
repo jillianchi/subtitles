@@ -30,6 +30,20 @@ xcrun swiftc -module-cache-path "$build_dir/module-cache" \
 "$build_dir/generate-icon" "$build_dir/Subtitles.iconset" "$app_dir/Contents/Resources/Subtitles.icns"
 cp "$translator_dir/Info.plist" "$app_dir/Contents/Info.plist"
 
+# Finder and Desktop syncing can attach these two metadata attributes to build
+# artifacts. codesign rejects them. Remove only those attributes from generated
+# bundles; preserve quarantine and all other attributes, project files and keys.
+clean_bundle_metadata() {
+  local bundle_path="$1"
+  local attribute
+  for attribute in com.apple.FinderInfo com.apple.ResourceFork; do
+    # xattr returns nonzero when an attribute is absent. Any remaining metadata
+    # or actual access failure will still fail the required signing/verification.
+    /usr/bin/xattr -dr "$attribute" "$bundle_path" 2>/dev/null || true
+  done
+}
+clean_bundle_metadata "$app_dir"
+
 # Keep the existing bundle identifier through the rename. A consistent Apple
 # signing identity can preserve TCC/Keychain trust; ad-hoc hashes change per build.
 # Never weaken the designated requirement to an identifier-only requirement.
@@ -56,6 +70,7 @@ if [[ "${1:-}" == "--install" ]]; then
   installed_app="$HOME/Applications/Subtitles.app"
   mkdir -p "$HOME/Applications"
   /usr/bin/ditto "$app_dir" "$installed_app"
+  clean_bundle_metadata "$installed_app"
   /usr/bin/codesign --verify --strict "$installed_app"
   printf 'Installed: %s\n' "$installed_app"
   printf 'Open with: open "%s"\n' "$installed_app"

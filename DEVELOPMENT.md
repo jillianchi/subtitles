@@ -1,3 +1,18 @@
+## Finder metadata signing fix — v0.11.1
+
+Personal mini builds from Desktop. codesign rejected generated Subtitles.app:
+“resource fork, Finder information, or similar detritus not allowed”. With set -e,
+install never ran, explaining the missing ~/Applications/Subtitles.app. Add scoped
+recursive cleanup of only com.apple.FinderInfo/com.apple.ResourceFork on the
+built bundle before signing and installed bundle before strict verification.
+No quarantine removal, broad xattr clearing, permission reset or signing bypass.
+Reproduced the same codesign failure using synthetic FinderInfo/ResourceFork
+on generated artifacts. Fixed native rebuild and strict signature check pass;
+unrelated synthetic attribute survived cleanup. No install/GUI/capture here.
+No pipeline/UI/credential changes. xattr absence is tolerated; required signing
+and verification still fail on actual unresolved problems. Mini must retry pull,
+build --install, then open only after successful install output.
+
 ## Subtitles — v0.11.0
 
 User rejects oversized branding, preview/inspector prominence and repeated labels.

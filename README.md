@@ -1,7 +1,7 @@
 # Subtitles
 
 A small macOS app for following Mandarin speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.11.0.
+playing audio, start a session, and open a floating subtitle bar. Version 0.11.1.
 Requires macOS 14 or later and compatible Apple developer tools.
 
 ## Build and open
@@ -19,6 +19,12 @@ Applications folder. No administrator access or downloaded packages are needed.
 The old Conversation Companion build is not deleted; quit it and use Subtitles
 for subsequent tests. To compile without installing, use `bash build.sh`, then
 `open ".build/Subtitles.app"`.
+
+If signing reports “resource fork, Finder information, or similar detritus”,
+update the source and rebuild. The build removes only FinderInfo/ResourceFork
+metadata from generated and installed app bundles before signature verification.
+Quarantine and other attributes are preserved. A signing failure stops before
+installation, so the app may not yet exist in Applications.
 
 ## Set the API key once
 
