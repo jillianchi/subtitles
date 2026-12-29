@@ -1,0 +1,78 @@
+[← Subtitles](../README.md)
+
+# Setup and development
+
+Run the commands below from the repository root.
+
+## Run locally
+
+Requirements: macOS 14+, compatible Xcode Command Line Tools, an OpenRouter key
+with access to the configured models, and macOS capture permission. The build
+uses the host CPU architecture; it does not produce a universal binary.
+
+```sh
+git clone https://github.com/jillianchi/live-translation.git
+cd live-translation
+bash build.sh --install
+open "$HOME/Applications/Subtitles.app"
+```
+
+In the gear menu, choose **API key…** and save your key to login Keychain. Select
+the application playing audio, grant capture access if requested, then click
+**Start** and **Show subtitles**. The source list refreshes automatically on launch,
+when returning to the app, and when opening the picker. It shows a shortlist of
+running browsers, meeting apps and media players, rather than detecting audio activity.
+
+Drag the floating bar to move it; resize its edges to adjust its size and text.
+History opens the main window. Its **…** menu contains Fit to screen width and
+Hide subtitles. The main window supports Light, Dark and System appearance.
+
+| Control | Effect |
+| --- | --- |
+| Start | Connects speech recognition and begins capture; translation follows automatically when enabled. |
+| Stop, main window | Disconnects AI and stops local audio capture. |
+| Stop AI, floating bar | Disconnects speech and translation; local capture can remain running. |
+| Hide subtitles | Hides the bar; capture and billing continue. |
+| Quit / close main window | Ends the app and its connections. |
+
+Quit before updating:
+
+```sh
+git pull --ff-only
+bash build.sh --install
+open "$HOME/Applications/Subtitles.app"
+```
+
+## Packaging and signing
+
+`build.sh` compiles the app and vector-drawn icon, assembles/signs in a temporary
+directory, then copies to `~/Applications/Subtitles.app` with `--install`. It
+removes only FinderInfo/ResourceFork metadata from generated bundles, preserves
+quarantine, and verifies the signature. No key is bundled.
+
+Default signing is ad-hoc, so rebuilds can trigger capture or Keychain prompts.
+To use an existing signing identity:
+
+```sh
+SUBTITLES_SIGNING_IDENTITY="YOUR_SIGNING_IDENTITY" bash build.sh --install
+```
+
+The build remembers a successfully supplied identity under ignored `.build` and
+fails if it cannot sign with it. Consistent signing can preserve authorization;
+macOS still controls permission prompts. A notarized installer, update mechanism,
+managed authentication and broader device/long-session testing remain distribution work.
+
+## Offline checks
+
+Offline checks require no key, capture, model inference or real Keychain access:
+
+```sh
+bash test_speech_core.sh
+python3 -m unittest discover -s tests -v
+```
+
+They cover synthetic transcript events, batch IDs and response validation,
+request pacing, bounded state, failure responses, caption layout,
+mocked credentials, catalog checks and comparison-tool transport. Compilation
+and signature checks do not replace live review of macOS permissions, readability,
+recognition quality or meeting-length operation.
