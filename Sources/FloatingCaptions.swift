@@ -56,18 +56,9 @@ final class FloatingCaptions: ObservableObject {
     private func offer(_ entry: ConversationEntry) {
         guard let english = entry.english else { return }
         presentation.offer(.init(id: entry.id, text: english))
-        tick()
-    }
-
-    func tick() {
-        var next = presentation
-        next.tick(at: ProcessInfo.processInfo.systemUptime)
-        // A no-op timer tick must not invalidate the UI four times a second.
-        if next != presentation { presentation = next }
     }
     func toggleHold() {
         presentation.setHeld(!presentation.isHeld)
-        tick()
     }
 
     func endPreview() {

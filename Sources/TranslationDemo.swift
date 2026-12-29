@@ -44,12 +44,6 @@ struct CompanionView: View {
         .onReceive(capture.transcription.$isConnected) { captions.aiActive = $0 || capture.transcription.isConnecting || capture.translation.isRequesting }
         .onReceive(capture.transcription.$isConnecting) { captions.aiActive = $0 || capture.transcription.isConnected || capture.translation.isRequesting }
         .onReceive(capture.translation.$isRequesting) { captions.aiActive = $0 || capture.transcription.isConnected || capture.transcription.isConnecting }
-        .task {
-            while !Task.isCancelled {
-                captions.tick()
-                do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
-            }
-        }
     }
 }
 

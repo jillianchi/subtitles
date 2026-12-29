@@ -19,16 +19,20 @@ one `FloatingCaptions` controller; the NSPanel consumes existing latest-caption
 results. It never starts a model request. Main history no longer duplicates the
 latest-English card. Optional experimental speaker controls move into diagnostics.
 
-`SubtitlePresentation` is a deterministic latest-wins display policy with a
-three-second minimum reading interval, a single pending replacement, and explicit
-hold/resume. Same-ID revisions replace the current item and show a revised badge;
-new IDs retain previous context. Provider source IDs can change across commits,
-so the generic “may change” warning remains necessary. Fast arrivals can skip
-intermediate drafts/pieces on the overlay; full available results stay in history.
-This policy trades display smoothness for up to about three seconds of additional
-local delay when not held. It does not measure acoustic/model latency, identify
-speakers, or guarantee correctness of a provisional negation. Long text is an
-excerpt with a frozen full-text popover, not silently claimed to be complete.
+V0.9.1 responds to the user reporting captions too late to connect to the current
+speaker: remove the artificial three-second dwell and 250ms display timer.
+`SubtitlePresentation.offer` applies returned English synchronously unless held;
+`setHeld(false)` applies the newest pending caption synchronously without replay.
+Same-ID revisions replace current text, leaving previous context in place; new
+IDs advance previous context. While held, corrected previous wording survives a
+newer pending caption. Duplicates do not advance context. There is no animation
+or scrolling on the overlay. The API pipeline/scheduling/models are unchanged.
+
+This removes a known local source of delay but does not establish real-time
+speaker alignment. Audio recognition, the >=2s request-start interval, batching
+and network/model responses still take time. Provider source IDs can change
+across commits, so the generic “may change” warning remains necessary. The panel
+shows excerpts, with frozen full text and available history for review.
 
 The authored local preview exercises the same display policy and history rows,
 including a negation correction. It is blocked during capture or model work and

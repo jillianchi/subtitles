@@ -1,6 +1,7 @@
 import Foundation
 
-// One pending replacement, never a playback queue. History retains the full text.
+// Display immediately unless the user holds captions. While held, retain only
+// the newest replacement, never a playback queue. History retains the full text.
 struct SubtitlePresentation: Equatable {
     struct Item: Equatable {
         let id: String
@@ -13,10 +14,9 @@ struct SubtitlePresentation: Equatable {
     private(set) var skippedUpdates = 0
     private var pending: Item?
     private var correctedCurrent: Item?
-    private var shownAt = -Double.infinity
-    static let readingInterval = 3.0
 
     mutating func offer(_ item: Item) {
+        defer { if !isHeld { displayPending() } }
         if item == current {
             if pending?.id == item.id { pending = nil }
             correctedCurrent = nil
@@ -34,16 +34,17 @@ struct SubtitlePresentation: Equatable {
         pending = item
     }
 
-    mutating func setHeld(_ held: Bool) { isHeld = held }
+    mutating func setHeld(_ held: Bool) {
+        isHeld = held
+        if !held { displayPending() }
+    }
 
-    mutating func tick(at now: Double) {
-        guard !isHeld, let next = pending,
-              now - shownAt >= Self.readingInterval else { return }
+    private mutating func displayPending() {
+        guard let next = pending else { return }
         isRevision = current?.id == next.id
         if !isRevision { previous = (correctedCurrent ?? current)?.text ?? "" }
         current = next
         pending = nil
         correctedCurrent = nil
-        shownAt = now
     }
 }

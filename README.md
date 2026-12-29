@@ -1,19 +1,20 @@
 # Conversation Companion — live transcription lesson
 
-Version **0.9** separates **floating English captions** from the main window’s
+Version **0.9.1** separates **floating English captions** from the main window’s
 sentence-separated history and settings. The movable, fixed-size subtitle window
 stays above ordinary windows and shows the latest excerpt plus previous context.
 There are no speaker labels in floating captions. Speaker detection stays off by
 default; the v3 experiment is under Audio settings & diagnostics.
 
 Captions use the existing live translation results, with no extra model calls.
-A three-second minimum reading interval coalesces incoming updates into one
-pending replacement. This adds up to about three seconds of display delay when
-not held, on top of speech/translation delay. It can skip intermediate drafts or
-pieces during fast updates; it is not a complete transcript or a guarantee of
-reading time. English may be revised, including negations. The full available
-English and Mandarin remain in history. Long captions show an excerpt; **Full
-text** opens a frozen copy for reading.
+English is displayed as soon as a translation result arrives, including revised
+wording. V0.9.1 removes v0.9’s three-second reading interval and its display timer.
+The window and text position stay fixed, without scrolling or animated changes.
+Speech recognition, translation batching and network/model response time can
+still cause delay; this change does not establish real-time speaker alignment.
+English may be revised, including negations. The full available English and
+Mandarin remain in history. Long captions show an excerpt; **Full text** opens a
+frozen copy for reading.
 
 **Hold captions** freezes only the floating display. Audio/model work and charges
 continue. **Resume captions** shows the newest pending result, without replaying a
@@ -114,7 +115,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.9) is shown at the top of Live history & settings. If there is still
+The current version (0.9.1) is shown at the top of Live history & settings. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.
@@ -268,9 +269,9 @@ up. This does not guarantee complete history under every speaking rate.
 
 The separate floating caption window keeps the last successful newest-row English
 visible across live-to-commit changes. Older backfill responses do not replace
-it. It has no speaker labels and can lag or be revised. The three-second display
-interval is additional to the model/request timing; see the layout explanation
-at the top of this README.
+it. It has no speaker labels and can lag or be revised. V0.9.1 displays returned
+English immediately without an artificial reading interval; upstream speech and
+translation delay remain.
 
 Up to 64 successful translations are cached by exact source text in memory for
 this test. Exact-source reuse survives live-to-commit IDs and corrected speaker
@@ -507,7 +508,7 @@ bash test_speech_core.sh
   and local preview tab, with no duplicate model session.
 - `Sources/FloatingCaptions.swift`: dedicated NSPanel, history navigation,
   hold/stop controls and authored four-second preview (not measured latency).
-- `Sources/SubtitlePresentation.swift`: deterministic reading interval,
+- `Sources/SubtitlePresentation.swift`: immediate display updates,
   bounded pending replacement and correction/hold policy.
 - `build.sh`: compiles Swift and bundles the app using Apple's installed tools.
 

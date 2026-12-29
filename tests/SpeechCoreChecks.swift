@@ -3,44 +3,47 @@ import Foundation
 @main
 struct SpeechCoreChecks {
     @MainActor static func main() throws {
-        // Display pacing is separate from request pacing and has no API dependency.
+        // Newly returned English, including a negation correction, is visible
+        // synchronously: no timer, sleep or second event is needed to flush it.
         var subtitles = SubtitlePresentation()
         subtitles.offer(.init(id: "one", text: "We need deployment."))
-        subtitles.tick(at: 0)
         precondition(subtitles.current?.text == "We need deployment.")
         subtitles.offer(.init(id: "one", text: "We do not need deployment."))
-        subtitles.tick(at: 1)
-        precondition(subtitles.current?.text == "We need deployment.")
-        subtitles.tick(at: 3)
         precondition(subtitles.current?.text == "We do not need deployment." && subtitles.isRevision)
         precondition(subtitles.previous.isEmpty)
-        subtitles.setHeld(true)
         subtitles.offer(.init(id: "two", text: "Start in Singapore."))
-        subtitles.offer(.init(id: "three", text: "Expand later."))
-        subtitles.tick(at: 20)
-        precondition(subtitles.current?.id == "one")
-        subtitles.setHeld(false)
-        subtitles.tick(at: 21)
-        precondition(subtitles.current?.id == "three" && subtitles.previous == "We do not need deployment.")
-        precondition(!subtitles.isRevision && subtitles.skippedUpdates == 1)
+        precondition(subtitles.current?.id == "two" && subtitles.previous == "We do not need deployment.")
+        precondition(!subtitles.isRevision)
         let stillCaption = subtitles
-        subtitles.tick(at: 30)
+        subtitles.offer(.init(id: "two", text: "Start in Singapore."))
         precondition(subtitles == stillCaption)
-        precondition(subtitles.current?.id == "three") // No stale queued replay.
-        subtitles.offer(.init(id: "three", text: "Different draft."))
+        subtitles.setHeld(true)
         subtitles.offer(.init(id: "three", text: "Expand later."))
-        subtitles.tick(at: 40)
-        precondition(subtitles.current?.text == "Expand later.") // Reversion clears pending.
+        subtitles.offer(.init(id: "four", text: "Check data residency."))
+        precondition(subtitles.current?.id == "two")
+        subtitles.setHeld(false)
+        precondition(subtitles.current?.id == "four" && subtitles.previous == "Start in Singapore.")
+        precondition(subtitles.skippedUpdates == 1)
+        subtitles.offer(.init(id: "four", text: "Different draft."))
+        precondition(subtitles.current?.text == "Different draft.")
+        subtitles.offer(.init(id: "four", text: "Check data residency."))
+        precondition(subtitles.current?.text == "Check data residency.")
 
         var correctedContext = SubtitlePresentation()
         correctedContext.offer(.init(id: "a", text: "We need deployment."))
-        correctedContext.tick(at: 0)
+        correctedContext.setHeld(true)
         correctedContext.offer(.init(id: "a", text: "We do not need deployment."))
         correctedContext.offer(.init(id: "b", text: "Start smaller."))
-        correctedContext.tick(at: 3)
+        correctedContext.setHeld(false)
         precondition(correctedContext.previous == "We do not need deployment.")
         precondition(correctedContext.current?.text == "Start smaller.")
-        print("Subtitle pacing checks passed: reading interval, negation revision, hold/resume, corrected previous context and bounded latest-wins replacement. No live UI test.")
+        // Cancelling a held revision cannot replay it on resume.
+        correctedContext.setHeld(true)
+        correctedContext.offer(.init(id: "b", text: "Different draft."))
+        correctedContext.offer(.init(id: "b", text: "Start smaller."))
+        correctedContext.setHeld(false)
+        precondition(correctedContext.current?.text == "Start smaller.")
+        print("Subtitle checks passed: immediate arrival/correction, previous context, duplicate stability and held latest-wins resume. No live UI timing measured.")
 
         // Exact encoding matters: Float32 bytes are not a valid PCM16 payload.
         let encoded = ScribeWire.pcm16([0, 1, -1, 0.5, -.infinity, .nan, 2])
