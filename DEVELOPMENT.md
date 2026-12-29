@@ -1,3 +1,20 @@
+## Compact picker and main-window type — v0.12.8
+
+The source button previously stretched to fill the toolbar. Constrain it to
+170px with a quieter outline, smaller chevron and 11pt type. Reduce list width
+260→210px and row padding, preserving fetch-on-open, loading/permission/empty
+states and selection behavior. Main header 16→13pt, history English 14→12pt,
+status 11→10pt; tighten header/content/card spacing. Floating caption typography,
+models, prompts and capture behavior are untouched. No additional tests for
+reversible visual changes; native build/signature and source checks apply.
+
+Storage review: current native Sources do not load project files or write history;
+network sessions are ephemeral. Keychain stores credentials, AppStorage stores
+appearance, NSWindow autosave stores placement. Historical source before 2e9fe14
+read project .env, explaining a plausible folder prompt without proving the exact
+historical dialog. Document per-device setup and distinguish local retention from
+external service retention. Native layout still needs personal-mini review.
+
 ## Light, dark and system appearance — v0.12.7
 
 User clarified the goal was neutral charcoal accents on the earlier light UI,

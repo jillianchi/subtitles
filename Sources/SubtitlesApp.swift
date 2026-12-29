@@ -11,16 +11,17 @@ struct SubtitlesView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: "captions.bubble").font(.system(size: 18))
-                Text("Subtitles").font(.system(size: 16, weight: .semibold))
+                Image(systemName: "captions.bubble").font(.system(size: 14))
+                Text("Subtitles").font(.system(size: 13, weight: .semibold))
                 Spacer()
                 Button { captions.show() } label: {
                     Label("Show subtitles", systemImage: "pip")
-                }.help("Open the floating bar. Closing it does not stop the session.")
-            }.padding(.horizontal, 16).padding(.vertical, 12)
+                }.controlSize(.small).help("Open the floating bar. Closing it does not stop the session.")
+            }.padding(.horizontal, 12).padding(.vertical, 9)
             Divider()
             AudioCaptureView(capture: capture, configureKey: { showKey = true })
         }
+        .font(.system(size: 11))
         .frame(minWidth: 620, minHeight: 440)
         .background(CompanionStyle.canvas)
         .tint(CompanionStyle.accent)

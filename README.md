@@ -1,7 +1,7 @@
 # Subtitles
 
 A small macOS app for following speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.12.7.
+playing audio, start a session, and open a floating subtitle bar. Version 0.12.8.
 Requires macOS 14 or later and compatible Apple developer tools.
 
 ## Build and open
@@ -82,6 +82,21 @@ Draft translations may change, including negations. Sentence breaks do not
 establish a speaker change. Scroll back in history to read a stable snapshot;
 **Jump to live** resumes following. History is in memory and clears on a new
 session. This version removes the authored preview page.
+
+## Local storage and moving to another Mac
+
+There is no transcript/history folder and the app does not save audio recordings.
+History stays in memory, is bounded during long sessions, and clears on a new
+session or when the app quits. The API key is stored in login Keychain; appearance
+and floating-window position are ordinary macOS preferences. Local in-memory
+history does not establish retention policies at OpenRouter or model providers.
+
+Earlier versions loaded credentials from the project’s `.env`; reading that file
+inside Desktop/Documents could cause macOS folder-access prompts. The native app
+no longer reads that file or requires the project directory to run. On another
+Mac, configure the API key locally and grant capture permission there. Keychain
+and capture prompts are separate from folder access. Rebuilt ad-hoc signatures
+can still cause renewed authorization prompts, as explained below.
 
 ## Capture permission after rebuilding
 

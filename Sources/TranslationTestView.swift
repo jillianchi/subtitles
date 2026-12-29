@@ -9,9 +9,9 @@ struct TranslationTestView: View {
     @State private var jumpRequest = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Text("History").font(.system(size: 12, weight: .medium))
+                Text("History").font(.system(size: 11, weight: .medium))
                 Spacer()
                 if isFollowing {
                     if rolling.history.pendingCount > 0 {
@@ -23,7 +23,7 @@ struct TranslationTestView: View {
                     Text("Reading history").font(.caption).foregroundStyle(.secondary)
                     Button("Jump to live") { jumpToLive() }.buttonStyle(.borderedProminent)
                 }
-            }.frame(height: 24)
+            }.font(.system(size: 11)).controlSize(.small).frame(height: 20)
             FollowingHistoryView(entries: rolling.history.entries,
                 translationActive: rolling.isSourceActive && rolling.isEnabled,
                 jumpRequest: jumpRequest, onFollowingChanged: { isFollowing = $0 })
@@ -97,17 +97,17 @@ struct ConversationHistoryRows: View {
     let translationActive: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 7) {
             if entries.isEmpty {
                 VStack(spacing: 8) {
-                    Text("No subtitles yet").font(.system(size: 13, weight: .medium))
+                    Text("No subtitles yet").font(.system(size: 12, weight: .medium))
                     Text("Choose an app and press Start.")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity).padding(.vertical, 48)
 
             }
             ForEach(entries) { entry in
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         if let speaker = (entry.translatedTurn ?? entry.turn).speaker {
                             Text("Voice \(speaker) · experimental").bold()
@@ -116,12 +116,12 @@ struct ConversationHistoryRows: View {
                         Spacer()
                         Text(entry.turn.isProvisional ? "Draft" : "Speech segment")
                             .foregroundStyle(.secondary)
-                    }.font(.caption)
+                    }.font(.system(size: 10))
                     if let english = entry.english {
                         CaptionSectionsView(english: english)
                     } else {
                         Text(translationActive ? "Waiting for English · included in a coming batch" : "English unavailable · automatic translation off or stopped")
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                     if let translated = entry.translatedTurn, translated.source != entry.turn.source {
                         Text("English reflects earlier live wording; an update is pending.")
@@ -129,9 +129,9 @@ struct ConversationHistoryRows: View {
                     }
                     DisclosureGroup("Original text") {
                         Text(entry.translatedTurn?.source ?? entry.turn.source).textSelection(.enabled)
-                    }.font(.caption).foregroundStyle(.secondary)
+                    }.font(.system(size: 11)).foregroundStyle(.secondary)
                 }
-                .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(9).frame(maxWidth: .infinity, alignment: .leading)
                 .background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(alignment: .leading) {
                     RoundedRectangle(cornerRadius: 2).fill(CompanionStyle.accent.opacity(entry.turn.isProvisional ? 0.3 : 0.7))
@@ -147,9 +147,9 @@ struct CaptionSectionsView: View {
 
     var body: some View {
         let sections = CaptionLayout.sections(english)
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
-                Text(section).font(.system(size: 14)).lineSpacing(3).textSelection(.enabled)
+                Text(section).font(.system(size: 12)).lineSpacing(2).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

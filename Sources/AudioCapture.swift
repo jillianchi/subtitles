@@ -294,7 +294,7 @@ struct AudioCaptureView: View {
     var body: some View {
         SpeechTestView(capture: capture, transcription: capture.transcription,
             translation: capture.translation, rolling: capture.rolling, configureKey: configureKey)
-            .padding(16)
+            .padding(12)
     }
 }
 
@@ -321,19 +321,23 @@ struct SpeechTestView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 Button { showApps = true } label: {
-                    HStack {
+                    HStack(spacing: 6) {
                         Text(pickerApplications.first(where: { $0.processID == capture.selectedPID })?.applicationName ?? "Choose an app")
                             .lineLimit(1)
-                        Spacer(minLength: 12)
-                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-                    }.frame(minWidth: 150)
-                }.accessibilityLabel("Audio app")
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+                    }.font(.system(size: 11)).padding(.horizontal, 7).padding(.vertical, 4)
+                        .frame(width: 170)
+                        .background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 5))
+                        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("Audio app")
                     .disabled(capture.isBusy || capture.isCapturing)
                     .popover(isPresented: $showApps, arrowEdge: .bottom) {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 3) {
                             if capture.isBusy {
                                 HStack { ProgressView().controlSize(.small); Text("Finding apps…") }.padding(8)
                             } else if capture.needsCapturePermission {
@@ -342,24 +346,24 @@ struct SpeechTestView: View {
                                 Text("Open a browser, meeting app or media player, then reopen this list.").padding(8)
                             } else {
                                 ScrollView {
-                                    VStack(spacing: 2) {
+                                    VStack(spacing: 1) {
                                         ForEach(pickerApplications, id: \.processID) { app in
                                             Button {
                                                 capture.selectedPID = app.processID
                                                 showApps = false
                                             } label: {
                                                 HStack {
-                                                    Text(app.applicationName)
+                                                    Text(app.applicationName).lineLimit(1)
                                                     Spacer()
                                                     if capture.selectedPID == app.processID { Image(systemName: "checkmark") }
-                                                }.padding(.horizontal, 10).padding(.vertical, 7)
+                                                }.padding(.horizontal, 7).padding(.vertical, 4)
                                                     .contentShape(Rectangle())
                                             }.buttonStyle(.plain)
                                         }
                                     }
-                                }.frame(height: min(CGFloat(pickerApplications.count) * 34, 300))
+                                }.frame(height: min(CGFloat(pickerApplications.count) * 26, 260))
                             }
-                        }.font(.system(size: 12)).padding(6).frame(width: 260)
+                        }.font(.system(size: 11)).padding(4).frame(width: 210)
                             .task { await capture.loadApplications() }
                     }
                 Button("Start") { startSession() }
@@ -386,7 +390,7 @@ struct SpeechTestView: View {
                 } label: { Image(systemName: "gearshape") }
                     .menuStyle(.borderlessButton).fixedSize()
                     .help("Settings").accessibilityLabel("Settings")
-            }.controlSize(.small)
+            }.font(.system(size: 11)).controlSize(.small)
             if !capture.applications.isEmpty && pickerApplications.isEmpty {
                 Text("Open a browser, meeting app or media player, then open the app picker.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
@@ -407,9 +411,9 @@ struct SpeechTestView: View {
                     Text(started, style: .timer).monospacedDigit()
                         .accessibilityLabel("Session elapsed time")
                 }
-            }.font(.system(size: 11)).foregroundStyle(.secondary)
+            }.font(.system(size: 10)).foregroundStyle(.secondary)
             Text(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
-                .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
             TranslationTestView(translation: translation, rolling: rolling, transcript: transcription.transcript)
