@@ -1,7 +1,7 @@
 # Subtitles
 
 A small macOS app for following speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.12.3.
+playing audio, start a session, and open a floating subtitle bar. Version 0.12.4.
 Requires macOS 14 or later and compatible Apple developer tools.
 
 ## Build and open
@@ -55,7 +55,7 @@ into the app bundle, installer, icon, or Git.
 3. The picker shows common browsers, meeting/chat apps, and media players,
    with browsers first. Only running apps exposed by macOS are included. There
    is no full-list option. The shortlist does not detect which app is making sound.
-4. Select the browser, click **Start**, then confirm the upload/cost notice.
+4. Select the browser and click **Start** to begin immediately.
 5. Click **Show subtitles**. The bar initially sits above the Dock across the screen
    containing the pointer. Drag the background to move it; drag its edges to
    resize it; the text scales with the available width and height. The horizontal
@@ -115,7 +115,8 @@ or translation request-count cap**. A session runs until Stop, quit, or a
 connection/service failure. The service can impose its own limits; this does not
 guarantee uninterrupted sessions. There is no automatic reconnection or paid retry.
 Speech charges continue during silence. Holding or hiding the bar doesn't pause
-capture or billing. The start notice explains these continuous-session terms.
+capture or billing. Start begins the session directly, without an app confirmation
+popup. macOS may still request its own capture or Keychain permission.
 
 Text requests remain at least one second apart, one in flight at a time, with up
 to three bounded source pieces per request. Unchanged input isn't sent repeatedly.

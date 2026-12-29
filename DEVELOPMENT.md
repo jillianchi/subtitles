@@ -1,3 +1,15 @@
+## Direct Start — v0.12.4
+
+User explicitly requests removing the “Send public browser audio?” confirmation.
+Start now calls the same start path directly, including stopping a leftover local
+capture stream and refusing restart if stop failed. No auto-start on app launch,
+source selection, permission grant or error recovery. Stop still disconnects AI
+and capture; continuous-session billing and OS capture/Keychain permissions are
+unchanged. Remove confirmation state/alert and update user instructions. No added
+tests for this reversible UI change. Native build/signature, plist and whitespace
+checks pass; direct-Start interaction still needs mini verification.
+No model calls, keys or audio on development Mac.
+
 ## Shortlist only — v0.12.3
 
 User prefers no Show all apps option. Remove the toggle, its state and selected-

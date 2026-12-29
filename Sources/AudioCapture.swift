@@ -304,7 +304,6 @@ struct SpeechTestView: View {
     @ObservedObject var translation: TextTranslation
     @ObservedObject var rolling: RollingTranslation
     let configureKey: () -> Void
-    @State private var confirmUpload = false
     @State private var showDiagnostics = false
 
     private var pickerApplications: [SCRunningApplication] {
@@ -333,7 +332,7 @@ struct SpeechTestView: View {
                 }.help("Load or refresh audio apps")
                     .accessibilityLabel("Refresh audio apps")
                     .disabled(capture.isBusy || capture.isCapturing)
-                Button("Start") { confirmUpload = true }
+                Button("Start") { startSession() }
                     .buttonStyle(.borderedProminent)
                     .disabled(capture.isBusy || transcription.isConnected || transcription.isConnecting || capture.selectedPID == 0)
                 Button("Stop") {
@@ -450,21 +449,17 @@ struct SpeechTestView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }.padding(24).frame(width: 650, height: 640).tint(CompanionStyle.accent)
         }
-        .alert("Send public browser audio?", isPresented: $confirmUpload) {
-            Button("Cancel", role: .cancel) {}
-            Button("Send audio & start") {
-                Task {
-                    // A completed test can leave only the local meter running.
-                    // Restart capture once, after the same explicit upload notice.
-                    if capture.isCapturing {
-                        await capture.stop()
-                        guard !capture.isCapturing else { return }
-                    }
-                    await capture.start(transcribe: true)
-                }
+    }
+
+    private func startSession() {
+        Task {
+            // A previous disconnected session can leave local capture running.
+            // Stop it before restarting; never proceed if stopping failed.
+            if capture.isCapturing {
+                await capture.stop()
+                guard !capture.isCapturing else { return }
             }
-        } message: {
-            Text("Audio from the selected app, potentially all its tabs, will be sent to OpenRouter and ElevenLabs until you press Stop, quit, or the connection ends. \(rolling.isEnabled ? "Recognized text is also sent for English translation. " : "Automatic translation is off. ")There is no app time or request-count cutoff. Speech charges continue during silence; text charges also apply. Hiding or holding subtitles does not stop the session. Use public test audio. No microphone or screen images are sent, and no recording is saved by Subtitles.")
+            await capture.start(transcribe: true)
         }
     }
 }
