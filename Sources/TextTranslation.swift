@@ -6,6 +6,7 @@ final class TextTranslation: ObservableObject {
     @Published private(set) var isRequesting = false
     @Published private(set) var snapshot: TranslationSnapshot?
     @Published private(set) var english = ""
+    @Published private(set) var translations: [String: String] = [:]
     @Published private(set) var response: TranslationResponse?
     @Published private(set) var elapsedSeconds: Double?
     @Published private(set) var status = "Ready for English updates when speech starts, or a manual translation."
@@ -24,6 +25,7 @@ final class TextTranslation: ObservableObject {
         if !retainingPrevious {
             snapshot = source
             english = ""
+            translations = [:]
         }
         response = nil
         elapsedSeconds = nil
@@ -67,7 +69,9 @@ final class TextTranslation: ObservableObject {
                 // Keep reported usage even when completion is empty/truncated.
                 self.response = decoded
                 reportedResponse = decoded
-                self.english = try decoded.completedEnglish()
+                let translations = try decoded.completedTranslations(for: source)
+                self.translations = translations
+                self.english = translations[source.turnID ?? "manual"] ?? ""
                 self.snapshot = source
                 succeeded = true
                 self.status = source.isProvisional
@@ -102,6 +106,7 @@ final class TextTranslation: ObservableObject {
         cancel()
         snapshot = nil
         english = ""
+        translations = [:]
         response = nil
         elapsedSeconds = nil
         status = "Ready for English updates when speech starts, or a manual translation."

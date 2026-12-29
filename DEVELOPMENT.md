@@ -39,21 +39,24 @@ uses macOS NaturalLanguage locally, bounded to 220 chars per display section;
 no request/scheduler/model changes. It doesn't create speaker turns or segment
 word timings. V2 has no attribution, so Unknown remains correct.
 
-Version 0.7 addresses the jumping/space-heavy UI. The main real-audio page is
-fixed, with a 190px latest-English panel (up to five visible lines), a dedicated
-completed-turn history scroll view taking the remaining space, and collapsed
-settings/diagnostics. Provisional updates don't enter history. Upward user
-scrolling holds a snapshot while the live panel continues; Jump to live or
-scrolling back to the bottom refreshes history and resumes following. Only
-AppKit user-scroll events may pause following; content growth doesn't. Opening
-caption info holds the selected caption in a popover instead of expanding the
-main layout. No model, scheduling, credential, capture or billing changes.
+Version 0.7 introduced the fixed caption/history layout. The user now confirms
+Latest English updates during playback while history waits for a pause. Code
+confirms v0.7 hid provisional rows and newest-only scheduling starved backfill.
 
-User tentatively reports speaker detection works but can't assess while UI
-jumps; no exact label evidence or accuracy measurement supplied. Native compile
-and offline protocol checks don't establish scroll-wheel/scrollbar behaviour;
-personal mini must test continuous playback, held scrollback, jump-to-live,
-Mandarin disclosure height and window resizing. No capture/session run here.
+Version 0.8 shows provisional history immediately, labelled LIVE / MAY CHANGE,
+and translates up to three short source pieces per request: newest plus two
+oldest untranslated pieces. Source chunks are <=220 chars, batch <=660 chars;
+the existing one-in-flight, >=2s, 30-attempt and 60s limits remain unchanged.
+Strict JSON Schema maps exact IDs to English; missing/extra/empty/bad results
+fail before the entire batch is applied. Text usage is counted once per request.
+Per-request tokens/time may increase; live latency, cost and model output quality
+are unverified. Manual single-snapshot translation stays plain text.
+
+The main view remains fixed, with compact latest English, independently scrolling
+history, held scrollback snapshots and Jump to live. Drafts now appear in the
+history too. Speech models, experimental voice attribution and privacy scope
+are unchanged. Source-only cache reuse preserves exact text, not guessed
+speaker identities or paraphrases. No capture or live model call here.
 
 Speech diagnostics show first text after first audio send (including any initial
 silence) and last transcript-event freshness. These are not acoustic latency
@@ -107,9 +110,10 @@ session without sharing secrets or private meeting content.
 
 ## Next technical steps
 
-1. On the personal mini, test v0.7 while public audio keeps playing. Confirm
-   caption placement and history following, then scroll back, check held text
-   while live captions continue, and Jump to live. Test resizing and disclosures.
+1. On the personal mini, test v0.8 with 20–30s uninterrupted public speech.
+   Confirm LIVE English rows appear before a pause, older rows receive English
+   while new speech continues, and pending count does not grow without bound.
+   Inspect finish reason/usage and test scrollback/Jump to live as before.
 2. Check unknown/revised labels, speech and text charges, and disconnect stopping
    requests. If v3 rejects the option, retain the safe status and test explicit v2.
 3. Evaluate recognition, speaker attribution and English separately against

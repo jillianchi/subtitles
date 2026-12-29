@@ -1,10 +1,31 @@
 import Foundation
 
+struct TranslationItem: Sendable, Equatable {
+    let id: String
+    let source: String
+    let isProvisional: Bool
+
+    var snapshot: TranslationSnapshot {
+        TranslationSnapshot(source: source, isProvisional: isProvisional, turnID: id)
+    }
+}
+
 struct TranslationSnapshot: Sendable, Equatable {
     let source: String
     let isProvisional: Bool
     let wasClipped: Bool
     var turnID: String? = nil
+    var items: [TranslationItem]? = nil
+
+    init(items: [TranslationItem]) {
+        precondition(!items.isEmpty && items.count <= 3)
+        precondition(Set(items.map(\.id)).count == items.count && items.reduce(0, { $0 + $1.source.count }) <= 800)
+        source = items[0].source
+        isProvisional = items[0].isProvisional
+        wasClipped = false
+        turnID = items[0].id
+        self.items = items
+    }
 
     init(source: String, isProvisional: Bool, turnID: String) {
         self.source = String(source.prefix(800))
@@ -63,6 +84,19 @@ struct TranslationResponse: Decodable, Sendable {
         guard !text.isEmpty else { throw TranslationFailure.empty }
         return text
     }
+
+    func completedTranslations(for snapshot: TranslationSnapshot) throws -> [String: String] {
+        let text = try completedEnglish()
+        guard let items = snapshot.items else { return [snapshot.turnID ?? "manual": text] }
+        guard let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+              Set(object.keys) == ["translations"],
+              let translations = object["translations"] as? [String: String],
+              Set(translations.keys) == Set(items.map(\.id)),
+              translations.values.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+            throw TranslationFailure.malformed
+        }
+        return translations.mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
 }
 
 enum TranslationWire {
@@ -71,12 +105,17 @@ enum TranslationWire {
     static let url = URL(string: "https://openrouter.ai/api/v1/chat/completions")!
 
     static func body(for snapshot: TranslationSnapshot) throws -> Data {
-        let source: [String: Any] = [
+        let source: [String: Any] = snapshot.items.map { items in
+            ["segments": items.map { item -> [String: Any] in
+                ["id": item.id, "mandarin": item.source,
+                 "source_status": item.isProvisional ? "provisional" : "provider_committed"]
+            }]
+        } ?? [
             "mandarin": snapshot.source,
             "source_status": snapshot.isProvisional ? "provisional" : "provider_committed",
         ]
         let sourceJSON = String(decoding: try JSONSerialization.data(withJSONObject: source), as: UTF8.self)
-        return try JSONSerialization.data(withJSONObject: [
+        var request: [String: Any] = [
             "model": model,
             "messages": [
                 ["role": "system", "content": """
@@ -85,7 +124,7 @@ enum TranslationWire {
                 Preserve meaning, negations, numbers, names and technical terms. Do not summarize.
                 Provisional text may end mid-sentence; translate only what is present and never invent a continuation.
                 If a passage is unintelligible, mark it [unclear] instead of guessing.
-                Return only the English translation, without commentary or explanations.
+                \(snapshot.items == nil ? "Return only the English translation, without commentary or explanations." : "Translate each segment separately. Copy each id exactly; do not merge segments or invent speakers. Return only the requested JSON object with a translations map from each supplied id to its English text.")
                 """],
                 ["role": "user", "content": sourceJSON],
             ],
@@ -94,7 +133,18 @@ enum TranslationWire {
             "temperature": 0,
             "reasoning": ["enabled": false],
             "provider": ["require_parameters": true],
-        ])
+        ]
+        if let items = snapshot.items {
+            let properties = Dictionary(uniqueKeysWithValues: items.map { ($0.id, ["type": "string"]) })
+            request["response_format"] = ["type": "json_schema", "json_schema": [
+                "name": "translated_segments", "strict": true, "schema": [
+                    "type": "object", "properties": ["translations": [
+                        "type": "object", "properties": properties, "required": items.map(\.id), "additionalProperties": false
+                    ]], "required": ["translations"], "additionalProperties": false
+                ]
+            ]]
+        }
+        return try JSONSerialization.data(withJSONObject: request)
     }
 
     static func response(_ data: Data) throws -> TranslationResponse {

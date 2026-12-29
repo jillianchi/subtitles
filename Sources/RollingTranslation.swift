@@ -38,7 +38,7 @@ final class RollingTranslation: ObservableObject {
         if let latest = history.entries.last, latest.english != nil {
             latestCaption = latest
         }
-        policy.update(snapshot: history.nextSnapshot)
+        policy.update(snapshot: history.nextBatch)
         pump()
     }
 
@@ -103,9 +103,10 @@ final class RollingTranslation: ObservableObject {
         attempts = policy.attempts
         ownsRequest = true
         let requestedTurn = history.entries.first(where: { $0.id == source.turnID })?.turn
+        let requestedTurns = Dictionary(uniqueKeysWithValues: history.entries.map { ($0.id, $0.turn) })
         let wasNewestRow = source.turnID == history.entries.last?.id
         let token = generation
-        status = "Translating the newest pending speech. Older history fills when newer speech needs no request."
+        status = "Translating the newest speech together with up to two older untranslated pieces."
         translator.translate(source, retainingPrevious: true) { [weak self] succeeded, response in
             guard let self, self.generation == token else { return }
             self.ownsRequest = false
@@ -115,7 +116,13 @@ final class RollingTranslation: ObservableObject {
                 self.unreportedAttempts += 1
             }
             if succeeded {
-                self.history.accept(self.translator.english, for: source, requestedTurn: requestedTurn)
+                if let items = source.items {
+                    for item in items {
+                        if let english = self.translator.translations[item.id] {
+                            self.history.accept(english, for: item.snapshot, requestedTurn: requestedTurns[item.id])
+                        }
+                    }
+                }
                 // Keep a completed caption visible even if its live row changed
                 // while the request ran. Backfill must not replace it with older speech.
                 if wasNewestRow, let requestedTurn {
@@ -123,8 +130,8 @@ final class RollingTranslation: ObservableObject {
                     self.latestCaption = exact ?? ConversationEntry(turn: requestedTurn,
                         english: self.translator.english, translatedTurn: requestedTurn)
                 }
-                self.policy.update(snapshot: self.history.nextSnapshot)
-                self.status = "Newest speech has priority. Older rows may remain untranslated during continuous speech."
+                self.policy.update(snapshot: self.history.nextBatch)
+                self.status = "Live and older pieces share each request. Provisional English appears before a provider commit."
             } else {
                 // Do not repeatedly spend against an auth, rate-limit or model failure.
                 self.isEnabled = false

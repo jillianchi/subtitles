@@ -37,6 +37,7 @@ struct ConversationEntry: Identifiable, Sendable, Equatable {
 // The audio service owns attribution. The translation model receives only the
 // exact text of a single row; it cannot invent speakers or real-world names.
 struct ConversationHistory {
+    static let sourceChunkLimit = 220
     private(set) var entries: [ConversationEntry] = []
     private var translations: [String: String] = [:]
     private var translationOrder: [String] = []
@@ -72,6 +73,25 @@ struct ConversationHistory {
         // Live captions must not queue behind old history. The newest pending
         // row wins; older rows fill only while newer speech needs no request.
         entries.last(where: { $0.english == nil || $0.translatedTurn?.source != $0.turn.source })?.turn.snapshot
+    }
+
+    var nextBatch: TranslationSnapshot? {
+        let pending = entries.filter { $0.english == nil || $0.translatedTurn?.source != $0.turn.source }
+        guard let latest = pending.last else { return nil }
+        // One request reserves space for the latest speech and two oldest
+        // untranslated rows. Continuous drafts can't starve history indefinitely.
+        var selected = [latest]
+        for entry in pending where !selected.contains(where: { $0.turn.source == entry.turn.source }) {
+            selected.append(entry)
+            if selected.count == 3 { break }
+        }
+        return TranslationSnapshot(items: selected.map {
+            TranslationItem(id: $0.id, source: $0.turn.source, isProvisional: $0.turn.isProvisional)
+        })
+    }
+
+    var pendingCount: Int {
+        entries.filter { $0.english == nil || $0.translatedTurn?.source != $0.turn.source }.count
     }
 
     mutating func accept(_ english: String, for snapshot: TranslationSnapshot, requestedTurn: ConversationTurn? = nil) {
@@ -113,13 +133,21 @@ struct ConversationHistory {
             groups = [(0, text, nil, nil)]
         }
         return groups.flatMap { group -> [ConversationTurn] in
-            // Split oversized rows so the 800-character request bound never
-            // silently discards the beginning of a history entry.
+            // Short source pieces let one bounded request cover live speech
+            // plus older history, rather than retranslating a growing paragraph.
             var remaining = group.text[...]
             var chunk = 0
             var result: [ConversationTurn] = []
             while !remaining.isEmpty {
-                let piece = String(remaining.prefix(800))
+                var length = min(Self.sourceChunkLimit, remaining.count)
+                if remaining.count > Self.sourceChunkLimit {
+                    let prefix = remaining.prefix(Self.sourceChunkLimit)
+                    if let end = prefix.lastIndex(where: { "。！？!?\n".contains($0) }),
+                       prefix.distance(from: prefix.startIndex, to: end) >= Self.sourceChunkLimit / 2 {
+                        length = prefix.distance(from: prefix.startIndex, to: end) + 1
+                    }
+                }
+                let piece = String(remaining.prefix(length))
                 remaining = remaining.dropFirst(piece.count)
                 if !piece.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     result.append(ConversationTurn(id: "\(id):\(group.offset):\(chunk)", source: piece,

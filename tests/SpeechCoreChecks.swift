@@ -114,6 +114,7 @@ struct SpeechCoreChecks {
         precondition(automatic.attempts == 1 && !automatic.isSourceActive)
         try checkSpeakerHistory()
         checkCaptionLayout()
+        try checkBatchFlow()
         print("Speech/translation checks passed, including latest-text scheduling during continuous updates, no overlap/repeated input, attempt limits, and failure/disconnect gating. No .env, audio capture or network used.")
     }
 
@@ -136,6 +137,86 @@ struct SpeechCoreChecks {
         precondition(CaptionLayout.sections("  \n  ").isEmpty)
         precondition(CaptionLayout.sections("We do not approve.").joined() == "We do not approve.")
         print("Caption display checks passed: paragraph sentence breaks preserve decimals and words, latest preview stays short, and unpunctuated text remains bounded. Layout only; no speaker inference.")
+    }
+
+    static func checkBatchFlow() throws {
+        func response(_ content: String, finish: String = "stop") throws -> TranslationResponse {
+            try TranslationWire.response(JSONSerialization.data(withJSONObject: [
+                "choices": [["message": ["content": content], "finish_reason": finish]],
+                "usage": ["cost": 0.00003]
+            ]))
+        }
+        var transcript = TranscriptText()
+        for index in 0..<12 { try transcript.apply(type: "committed_transcript", text: "之前内容\(index)") }
+        var history = ConversationHistory()
+        // Continued new speech on every request, no pause/commit required. Each
+        // request must include live speech and make progress on older history.
+        for index in 0..<6 {
+            try transcript.apply(type: "partial_transcript", text: "最新内容\(index)")
+            history.update(transcript)
+            let batch = history.nextBatch!
+            let items = batch.items!
+            precondition(items.count == 3 && items[0].source == "最新内容\(index)")
+            precondition(items[1].source == "之前内容\(index * 2)")
+            precondition(items[2].source == "之前内容\(index * 2 + 1)")
+            precondition(items[0].isProvisional && items.dropFirst().allSatisfy { !$0.isProvisional })
+            let request = try JSONSerialization.jsonObject(with: TranslationWire.body(for: batch)) as! [String: Any]
+            let format = request["response_format"] as! [String: Any]
+            precondition(format["type"] as? String == "json_schema")
+            let schema = format["json_schema"] as! [String: Any]
+            precondition(schema["strict"] as? Bool == true)
+            precondition((request["reasoning"] as? [String: Bool])?["enabled"] == false)
+            precondition(request["max_tokens"] as? Int == 1000 && request["stream"] as? Bool == false)
+            let messages = request["messages"] as! [[String: String]]
+            let payload = try JSONSerialization.jsonObject(with: Data(messages[1]["content"]!.utf8)) as! [String: Any]
+            let segments = payload["segments"] as! [[String: String]]
+            precondition(segments.map { $0["id"]! } == items.map(\.id))
+            precondition(segments.map { $0["mandarin"]! } == items.map(\.source))
+            let answers = Dictionary(uniqueKeysWithValues: items.map { ($0.id, "English for \($0.source)") })
+            let content = String(decoding: try JSONSerialization.data(withJSONObject: ["translations": answers]), as: UTF8.self)
+            let decoded = try response(content)
+            let english = try decoded.completedTranslations(for: batch)
+            precondition(english.count == 3 && decoded.usage?.cost == 0.00003) // cost once per batch
+            for item in items { history.accept(english[item.id]!, for: item.snapshot) }
+            precondition(history.entries.last?.english == "English for 最新内容\(index)")
+            precondition(history.entries.last?.turn.isProvisional == true)
+        }
+        precondition(history.entries.filter { !$0.turn.isProvisional }.allSatisfy { $0.english != nil })
+        precondition(history.pendingCount == 0) // old history caught up during continuous speech
+
+        try transcript.apply(type: "partial_transcript", text: "新问题")
+        history.update(transcript)
+        let single = history.nextBatch!
+        let id = single.items![0].id
+        let malformed: [[String: Any]] = [
+            ["translations": [:]],
+            ["translations": [id: "Valid", "invented-speaker": "Wrong"]],
+            ["translations": [id: "  "]],
+            ["translations": [id: 123]],
+            ["translations": [id: "Valid"], "extra": "Wrong"]
+        ]
+        for value in malformed {
+            let text = String(decoding: try JSONSerialization.data(withJSONObject: value), as: UTF8.self)
+            do {
+                _ = try response(text).completedTranslations(for: single)
+                preconditionFailure("Invalid batch mapping accepted")
+            } catch { }
+        }
+        do {
+            _ = try response("{}", finish: "length").completedTranslations(for: single)
+            preconditionFailure("Unfinished batch accepted")
+        } catch { }
+
+        var long = TranscriptText()
+        try long.apply(type: "partial_transcript", text: String(repeating: "字", count: 1700))
+        var longHistory = ConversationHistory()
+        longHistory.update(long)
+        precondition(longHistory.entries.map(\.turn.source).joined().count == 1700)
+        let bounded = longHistory.nextBatch!
+        precondition(bounded.items!.reduce(0, { $0 + $1.source.count }) <= 800)
+        // Repeated identical pieces consume one translation entry, not a slot each.
+        precondition(Set(bounded.items!.map(\.source)).count == bounded.items!.count)
+        print("Batch flow checks passed: live and 12 older rows translated without a commit/pause, exact ID validation, bounded source budget and duplicate-source reuse. Synthetic model responses only.")
     }
 
     static func checkSpeakerHistory() throws {
@@ -213,9 +294,9 @@ struct SpeechCoreChecks {
         try long.apply(type: "committed_transcript", text: String(repeating: "字", count: 1700))
         var longHistory = ConversationHistory()
         longHistory.update(long)
-        precondition(longHistory.entries.count == 3)
+        precondition(longHistory.entries.count == 8)
         precondition(longHistory.entries.map(\.turn.source).joined().count == 1700)
-        precondition(longHistory.entries.allSatisfy { $0.turn.snapshot.source.count <= 800 && !$0.turn.snapshot.wasClipped })
+        precondition(longHistory.entries.allSatisfy { $0.turn.snapshot.source.count <= ConversationHistory.sourceChunkLimit && !$0.turn.snapshot.wasClipped })
         // Provider commits aren't speaker changes: adjacent segments may have
         // the same voice. Labels are session-local, and unknown remains unknown.
         var unknown = TranscriptText()

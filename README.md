@@ -1,18 +1,19 @@
 # Conversation Companion — live transcription lesson
 
 The app has a **real audio test** and a separate **text simulation** tab.
-Version **0.7** provides timestamped conversation history, automatic English per row
+Version **0.8** provides timestamped conversation history, automatic English per row
 and **experimental speaker labels** using ElevenLabs Scribe v3 Live through
 OpenRouter. Speaker labels default OFF, using the earlier v2 baseline; enable
 them explicitly to compare the experimental v3 speech path. The speech
 test still ends after 60 seconds. The local meter alone sends no audio.
 
-The user verified browser capture, live Mandarin transcription and automatic
-English in v0.5 on the personal Mac mini. The user reports that v0.6 English and Mandarin are both delayed. V0.6.1
-corrects the oldest-first translation queue and adds speech timing; v3 speaker
-accuracy and the source of the upstream speech delay still need a live comparison; compilation and synthetic checks do not establish provider compatibility,
-Mandarin speaker accuracy, cost or delay. The text tab remains authored captions
-on a timer, unrelated to captured audio.
+The user verified browser capture, Mandarin transcription and live English on
+the personal Mac mini. In v0.7 the latest caption updated during playback while
+history waited for a pause. V0.8 displays provisional history and gives older
+pieces space in each translation request. Native build and synthetic checks pass;
+live structured-batch compatibility, latency, cost and translation quality still
+need testing. Speaker detection is tentative and has no measured accuracy. The
+text tab remains authored captions on a timer, unrelated to captured audio.
 
 ## Build and open
 
@@ -92,7 +93,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.7) is shown at the bottom of the real-audio tab. If there is still
+The current version (0.8) is shown at the bottom of the real-audio tab. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.
@@ -185,7 +186,7 @@ References checked for this lesson:
 
 ## Automatic English during speech
 
-In version 0.7, keep **Automatic English** checked, select the
+In version 0.8, keep **Automatic English** checked, select the
 browser and click **Start transcription…**. The start notice covers both audio
 upload and repeated text-model requests. Test a public Mandarin conversation
 with two distinct voices for 20–30 seconds.
@@ -203,22 +204,45 @@ source as Unknown rather than making an attribution.
 
 Audio word timestamps are relative to the session; **~** means approximate
 receipt time when audio timing isn't available. Long rows are split into at
-most 800-character pieces without silently dropping their beginning. Earlier
+most 220-character source pieces without silently dropping their beginning. Earlier
 entries are retained in memory for the test (bounded to 128 source segments /
 20,000 source characters and 256 displayed rows), not saved to disk. Starting
 a new speech test clears history. The current caption stays in a fixed area,
-separate from completed-turn history. History automatically follows new turns;
+separate from provisional and committed history. History automatically follows new turns;
 scrolling up holds a snapshot while live captions continue. **Jump to live**
 loads the latest history and resumes following. Scrolling back to the bottom
 also resumes following. There is no manual Follow latest checkbox.
 
-The scheduler translates the **newest pending row first**, at most one request
-in flight with starts at least two seconds apart and at most 30 automatic
-attempts per test. Superseded drafts aren't queued individually. Older history
-fills from newest to oldest only while newer speech needs no request; continuous
-speech can leave earlier rows untranslated. History is not guaranteed complete.
-This replaces v0.6's oldest-committed-first scheduling, which could put live
-captions behind a growing backlog.
+V0.8 removes two causes of history appearing only after a pause: v0.7 hid
+provisional rows until the provider committed them, and newest-only translation
+could starve older history. History now includes **LIVE · MAY CHANGE** rows as
+soon as transcript/English arrive, without waiting for a silence-based commit.
+Draft words, English and speaker labels can all be revised.
+
+Each automatic request contains up to **three distinct source pieces**: newest
+pending speech first, then up to two oldest pending pieces. Repeated identical
+text shares one translation. This gives older history capacity even during
+continuous speech. Short source pieces (<=220 characters, preferring sentence
+boundaries when available) bound the total batch source to <=660 characters,
+within the existing 800-character request ceiling. It still permits one request
+in flight, starts >=2s apart, at most 30 automatic attempts per 60s speech test.
+No additional history worker, retries or speech-model changes were added.
+
+Automatic translation now requests strict JSON Schema: a translations map from
+exact source IDs to English strings. The complete returned ID set and nonempty
+string values are checked before any batch is displayed. Missing/extra IDs,
+malformed output or an unfinished response stop automatic translation without
+retry; reported usage is retained. IDs prevent positional row mixups, not
+semantic translation errors. This requires a compatible structured-output
+provider, filtered by `require_parameters`; live interoperability still needs
+a test. Manual single-snapshot translation retains its plain-text protocol.
+
+A batch may use more tokens and take longer than one short piece. The attempt
+cap is unchanged, but that is not a cost cap or a guarantee of cheaper/faster
+requests. Throughput can improve by translating several pieces per round trip;
+network/model speed, recognition quality and sustained backlog remain unmeasured.
+The pending-row count in diagnostics helps identify whether capacity is keeping
+up. This does not guarantee complete history under every speaking rate.
 
 A fixed **Latest English** panel keeps the last successful newest-row caption visible
 with its original source and voice estimate, even when that live row becomes a
@@ -230,7 +254,8 @@ this test. Exact-source reuse survives live-to-commit IDs and corrected speaker
 boundaries without another model request. Changed words, negations or even
 punctuation do not match; no prefix/approximate matching is used. Labels still
 come from the audio service. Cached text is not a durable transcript and clears
-on a new test. The model translates each row without previous-turn context.
+on a new test. The model translates each supplied piece separately; there is no additional
+context retrieval or long-term meeting memory.
 
 Previous live English stays visible with its original source and attribution
 while an update is pending. A late result transfers to a different row only
@@ -260,17 +285,16 @@ Unknown is expected. Only the optional v3 test can supply estimated speaker
 identities; its latency and compatibility remain to be established. Formatting
 cannot recover that information from the screenshot's text alone.
 
-### Hands-free live view (v0.7)
+### Hands-free live view
 
 The main page no longer scrolls. The caption stays fixed above a dedicated
-completed-turn history pane, which gets the remaining window space. Only
-completed speech enters that pane; changing provisional words updates the
-caption in place. Transcript commits are provider segments, not necessarily
-sentence or speaker boundaries. The speech/translation models, scheduling,
-limits and experimental speaker setting are unchanged by this UI update.
+conversation-history pane, which gets the remaining window space. V0.8 shows both provisional and committed speech in the pane; changing words
+updates the existing draft row. A commit is a provider segment, not necessarily
+a sentence or speaker boundary. The speech models and limits are unchanged;
+v0.8 changes translation scheduling/output to bounded batches.
 
 While following, the history viewport stays at the bottom as completed turns
-and their translations arrive. It doesn't rebuild for provisional-only updates.
+and their translations arrive. Draft rows update in place.
 A deliberate upward wheel/trackpad scroll or scrollbar drag holds the current
 history snapshot and shows **Jump to live**; incoming English still updates the
 fixed caption. This prevents late translations and speaker corrections from
@@ -335,7 +359,7 @@ This lesson connects the text output of speech recognition to a text model:
 Browser audio → Scribe → Mandarin transcript → manual snapshot → English
 ```
 
-To isolate one manual request in version 0.7, expand **Translation diagnostics & manual tools**:
+To isolate one manual request in version 0.8, expand **Translation diagnostics & manual tools**:
 
 1. Start transcription and play 10–15 seconds of public Mandarin speech.
 2. Click **Disconnect AI** to stop the time-based speech connection. Its text
@@ -382,8 +406,9 @@ cost is shown as unreported rather than zero. HTTP/network failures do not
 expose raw bodies, headers or keys. A cancelled/failed request may still cost
 money. Displayed time measures this text request, not speech-to-English delay.
 Glossary/context memory, model comparison and end-to-end latency measurements
-remain later lessons. Automatic translation currently translates
-a single conversation row of at most 800 characters, without previous-turn context or long-term meeting memory.
+remain later lessons. Automatic translation now covers up to three bounded
+source pieces per request; the model sees only that batch, without additional
+context retrieval or long-term meeting memory.
 
 ## Prepare an OpenRouter key
 
@@ -460,8 +485,9 @@ bash test_speech_core.sh
   app's two-tab window. Its 1.2-second pacing is artificial, not translation latency.
 - `build.sh`: compiles Swift and bundles the app using Apple's installed tools.
 
-The next milestone is to test v3 speaker compatibility and history on the
-personal mini, then measure speaker accuracy and translation delay. Neither has been measured
+The next milestone is to test v0.8 provisional history and structured batches
+on the personal mini during uninterrupted speech, then measure speaker accuracy
+and translation delay. Neither has been measured
 by the offline tests. See `DEVELOPMENT.md` for the goal and two-Mac
 workflow. Real meeting use requires appropriate authorization and data handling;
 outgoing replies remain a future, user-reviewed feature.

@@ -17,13 +17,17 @@ struct TranslationTestView: View {
                 Text("Conversation history").font(.headline)
                 Spacer()
                 if isFollowing {
-                    Text("Following new turns").font(.caption).foregroundStyle(.secondary)
+                    if rolling.history.pendingCount > 0 {
+                        Text("\(rolling.history.pendingCount) awaiting English")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text("Following conversation").font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text("Reading history · live caption continues").font(.caption).foregroundStyle(.secondary)
                     Button("Jump to live") { jumpToLive() }.buttonStyle(.borderedProminent)
                 }
             }.frame(height: 30)
-            FollowingHistoryView(entries: rolling.history.entries.filter { !$0.turn.isProvisional },
+            FollowingHistoryView(entries: rolling.history.entries,
                 translationActive: rolling.isSourceActive && rolling.isEnabled && rolling.attempts < RollingTranslationPolicy.limit,
                 jumpRequest: jumpRequest, onFollowingChanged: { isFollowing = $0 })
                 .frame(minHeight: 120, maxHeight: .infinity)
@@ -90,11 +94,19 @@ struct TranslationTestView: View {
             Text(translation.status).textSelection(.enabled)
             Text("Automatic attempts: \(rolling.attempts)/30 · Reported text cost: \(String(format: "$%.8f", rolling.reportedCost))")
                 .monospacedDigit()
+            Text("Pieces awaiting current English: \(rolling.history.pendingCount) · Up to 3 pieces per request")
             Text("\(rolling.unreportedAttempts) attempts have no reported cost. Text sum excludes these, speech and manual requests; check Activity.")
             if let elapsed = translation.elapsedSeconds { Text(String(format: "Latest text request: %.2fs", elapsed)) }
             if let snapshot = translation.snapshot {
                 DisclosureGroup("Latest request source") {
-                    Text(snapshot.source).textSelection(.enabled)
+                    if let items = snapshot.items {
+                        ForEach(items, id: \.id) { item in
+                            Text("\(item.id) · \(item.isProvisional ? "provisional" : "committed")").bold()
+                            Text(item.source).textSelection(.enabled)
+                        }
+                    } else {
+                        Text(snapshot.source).textSelection(.enabled)
+                    }
                     if snapshot.turnID == nil { Text(translation.english).textSelection(.enabled) }
                     if snapshot.wasClipped { Text("Only the latest 800 source characters were sent.") }
                 }
@@ -134,7 +146,7 @@ struct ConversationHistoryRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if entries.isEmpty {
-                Text("Completed turns will appear here. The latest English stays above while speech continues.")
+                Text("Speech and provisional English appear here as they arrive. LIVE entries can change before a provider commit.")
                     .foregroundStyle(.secondary).padding(12)
             }
             ForEach(entries) { entry in
@@ -142,12 +154,18 @@ struct ConversationHistoryRows: View {
                     HStack {
                         Text((entry.translatedTurn ?? entry.turn).speakerLabel).bold()
                         Text((entry.translatedTurn ?? entry.turn).timeLabel).monospacedDigit().foregroundStyle(.secondary)
+                        Text(entry.turn.isProvisional ? "LIVE · MAY CHANGE" : "COMMITTED")
+                            .foregroundStyle(.secondary)
                     }.font(.caption)
                     if let english = entry.english {
                         CaptionSectionsView(english: english)
                     } else {
-                        Text(translationActive ? "Waiting for English · newer speech has priority" : "English unavailable · automatic translation off, stopped or at limit")
+                        Text(translationActive ? "Waiting for English · included in a coming batch" : "English unavailable · automatic translation off, stopped or at limit")
                             .font(.callout).foregroundStyle(.secondary)
+                    }
+                    if let translated = entry.translatedTurn, translated.source != entry.turn.source {
+                        Text("English reflects earlier live wording; an update is pending.")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     DisclosureGroup("Mandarin source") {
                         Text(entry.translatedTurn?.source ?? entry.turn.source).textSelection(.enabled)
