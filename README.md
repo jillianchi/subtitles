@@ -1,7 +1,7 @@
 # Subtitles
 
 A small macOS app for following speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.12.0.
+playing audio, start a session, and open a floating subtitle bar. Version 0.12.1.
 Requires macOS 14 or later and compatible Apple developer tools.
 
 ## Build and open
@@ -20,11 +20,14 @@ The old Conversation Companion build is not deleted; quit it and use Subtitles
 for subsequent tests. To compile without installing, use `bash build.sh`, then
 `open ".build/Subtitles.app"`.
 
-If signing reports “resource fork, Finder information, or similar detritus”,
-update the source and rebuild. The build removes only FinderInfo/ResourceFork
-metadata from generated and installed app bundles before signature verification.
-Quarantine and other attributes are preserved. A signing failure stops before
-installation, so the app may not yet exist in Applications.
+The app is assembled and signed in a fresh temporary directory outside Desktop
+and Documents, then copied directly to Applications. This avoids reusing Finder
+metadata from old builds. Temporary staging files are removed when the build ends.
+Only FinderInfo/ResourceFork metadata is removed from generated app files;
+quarantine and unrelated attributes are preserved. Cleanup errors are reported.
+A signing failure stops before installation. If it recurs after updating, share
+the full build error and `git log -1 --oneline`; repeating the same build alone
+won't establish its cause.
 
 ## Set the API key once
 

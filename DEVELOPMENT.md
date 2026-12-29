@@ -1,3 +1,26 @@
+## Fresh staging for recurring metadata failure — v0.12.1
+
+Mini confirms HEAD5460fe6: earlier exact-attribute cleanup is present but signing
+still fails twice on Desktop. Don't blame missing pull. Previous best-effort
+xattr suppression concealed errors; actual reason for remaining metadata/race
+not established. Fix packaging: create fresh mktemp staging outside Desktop,
+compile binary and generate icon into it, cp -X Info.plist to avoid copying Finder
+metadata, clean exact attributes with errors visible, sign/verify, and copy
+straight to ~/Applications for --install. Default build copies to .build only
+after successful staging signature. Stage is deleted with exit trap. Source,
+Keychain, .env, cert selection and API behavior unchanged.
+
+Tools/BundleMetadata.sh checks generated files/directories one at a time and
+removes only attributes actually present. Preserve quarantine/other xattrs; do
+not follow symlinks. No blanket clearing, permission reset or signing bypass.
+Native build in fresh staging, strict signature checks before/after copy, shell,
+plist and whitespace validation pass. Real temporary fixtures verify both rejected
+attributes removed, second cleanup with absent attributes succeeds, quarantine
+and unrelated metadata preserved, spaced filenames handled and external symlink
+target untouched. No Applications install, GUI, capture or credentials on dev Mac.
+Mini still needs retry after publication; don't claim observed cause was cloud
+sync or that real mini failure is proven fixed by local checks.
+
 ## Continuous sessions and adaptive bar — v0.12.0
 
 User has tried other languages and requests no Mandarin-specific UI, no 60s cutoff,
