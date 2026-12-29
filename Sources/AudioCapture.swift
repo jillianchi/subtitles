@@ -84,15 +84,18 @@ final class AudioCapture: ObservableObject {
         isBusy = true
         defer { isBusy = false }
         do {
-            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-            let visiblePIDs = Set(content.windows.compactMap { $0.owningApplication?.processID })
+            // Audio belongs to an application, not just its visible windows.
+            // Do not hide sources when their windows are minimized/on another Space.
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
             applications = content.applications.filter {
-                $0.processID != ProcessInfo.processInfo.processIdentifier && visiblePIDs.contains($0.processID)
+                $0.processID != ProcessInfo.processInfo.processIdentifier && !$0.applicationName.isEmpty
             }.sorted { $0.applicationName.localizedCaseInsensitiveCompare($1.applicationName) == .orderedAscending }
             if !applications.contains(where: { $0.processID == selectedPID }) {
                 selectedPID = 0
             }
-            status = "Select the browser playing public audio, then start the meter."
+            status = applications.isEmpty
+                ? "macOS returned no named capture apps. Open a browser on this Mac, check capture permission, then refresh."
+                : "Found \(applications.count) apps. Select the browser playing public audio on this Mac. If it is missing, open it here and refresh."
         } catch {
             status = "Cannot list apps: \(error.localizedDescription). Check System Settings → Privacy & Security → Screen & System Audio Recording; the name varies by macOS version. You may need to quit and reopen this app."
         }
@@ -108,7 +111,7 @@ final class AudioCapture: ObservableObject {
         session = token
         do {
             // Refresh: browsers can quit or displays can change after selection.
-            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
             guard let app = content.applications.first(where: { $0.processID == selectedPID }),
                   let display = content.displays.first else {
                 status = "The app or display is no longer available. Load apps again."
@@ -192,7 +195,7 @@ struct AudioCaptureView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Real browser audio · capture test").font(.title2.bold())
-            Text("Play a public YouTube video on this Mac. This step checks whether audio reaches the app; transcription and translation come next.")
+            Text("Open Safari, Chrome or another browser on this same Mac and play a public YouTube video. Then load apps and select that browser. This checks audio capture; transcription and translation come next.")
                 .foregroundStyle(.secondary)
             HStack {
                 Button("Load / refresh apps") { Task { await capture.loadApplications() } }

@@ -52,7 +52,9 @@ does not prove that words can be recognized or translated accurately.
 
 - **Cannot list apps / permission error:** check the permission above and reopen
   the app if needed. Building a new unsigned version may require permission again.
-- **Browser missing:** open a visible browser window, then refresh the list.
+- **Browser missing:** make sure the browser is running on this same Mac, not
+  the other computer, then refresh the list. The list includes named apps macOS
+  exposes for capture, without requiring a currently visible window.
 - **Zero buffers:** check the selected app, permissions and playback. Try a
   different public video or browser and report which one you used.
 - **Buffers increase but meter stays at the floor:** check mute settings and
