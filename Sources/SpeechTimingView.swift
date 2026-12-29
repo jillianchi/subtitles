@@ -18,7 +18,7 @@ struct SpeechTimingView: View {
                     Speech model requested: \(transcription.measuredModel ?? "none")
                     \(transcription.timing.summary(at: ProcessInfo.processInfo.systemUptime))
                     Last finished English request (including failures): \(SpeechTiming.seconds(translation.lastFinishedElapsedSeconds))
-                    Translation pacing: >=\(String(format: "%.0f", RollingTranslationPolicy.interval)) s between starts; up to 3 pieces per request; nonstreaming response.
+                    Translation pacing: >=\(String(format: "%.0f", RollingTranslationPolicy.interval)) s between starts; up to \(RollingTranslationPolicy.limit) attempts per speech test; up to 3 pieces per request; nonstreaming response.
                     """
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(summary, forType: .string)

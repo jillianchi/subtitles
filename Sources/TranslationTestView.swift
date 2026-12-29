@@ -47,7 +47,7 @@ struct TranslationTestView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(rolling.status)
             Text(translation.status).textSelection(.enabled)
-            Text("Automatic attempts: \(rolling.attempts)/30 · Reported text cost: \(String(format: "$%.8f", rolling.reportedCost))")
+            Text("Automatic attempts: \(rolling.attempts)/\(RollingTranslationPolicy.limit) · Reported text cost: \(String(format: "$%.8f", rolling.reportedCost))")
                 .monospacedDigit()
             Text("Pieces awaiting current English: \(rolling.history.pendingCount) · Up to 3 pieces per request")
             Text("\(rolling.unreportedAttempts) attempts have no reported cost. Text sum excludes these, speech and manual requests; check Activity.")

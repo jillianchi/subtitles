@@ -1,6 +1,6 @@
 # Conversation Companion — live transcription lesson
 
-Version **0.9.3** separates **floating English captions** from the main window’s
+Version **0.9.4** separates **floating English captions** from the main window’s
 sentence-separated history and settings. The movable, fixed-size subtitle window
 stays above ordinary windows and shows the latest excerpt plus previous context.
 There are no speaker labels in floating captions. Speaker detection stays off by
@@ -27,16 +27,36 @@ personal Mac mini. The new window has passed native build and offline checks;
 its placement, readability and full-screen behavior still need mini testing.
 Speaker accuracy, language quality and end-to-end delay are not established.
 
+## Readable phrase pair and full test budget — v0.9.4
+
+Both previous and current phrases now use the same 20pt type in fixed-height
+slots. A finished sentence no longer shrinks when the next fragment arrives.
+Text can still be partial or revised; a period does not prove the speaker has
+finished or the transcription is correct. There is no added reading delay,
+scrolling, animation or sentence-finalization wait. Long phrases are excerpts
+(up to three visible lines per slot); Full text and history retain available text.
+
+At one-second scheduling, the old 30-attempt budget could end automatic English
+about halfway through a speech test. V0.9.4 raises it to **60 attempts**, retaining
+one request in flight and the **60-second speech limit**. The start notice
+explicitly shows the higher budget and possible increased text charges. This is
+not a dollar cap, and cancelled/failed requests may still be charged. Counters,
+limit messages and copied timing summaries derive their limit from the policy.
+No models, speech options, batching or credential settings change.
+
+On the mini, compare the same public clip: check both phrase slots are readable,
+and continue past 30 seconds. Stop capture when done (or let the 60s test end).
+Offline checks establish scheduling/limits, not live readability or latency.
+
 ## Faster English scheduling — v0.9.3
 
 Automatic translation can now start once per second instead of once every two
 seconds. It still waits for any in-flight request, requires changed pending
-input, sends up to three source pieces and stops after 30 automatic attempts.
+input and sends up to three source pieces. V0.9.4 raises the budget to 60 attempts.
 No overlapping requests, automatic retries or speech/text model changes.
-The shorter interval can increase text charges within the same test duration
-and exhaust the attempt budget sooner (roughly 30 seconds at maximum cadence).
-Reaching that budget stops automatic English; speech may continue to its 60s
-limit. The start notice and copied timing summary show the new pacing.
+The shorter interval can increase text charges within the same test duration.
+In v0.9.3 its old 30-attempt limit could end English halfway; v0.9.4 aligns
+the budget with the full 60s test. Reaching the budget still stops English. The start notice and copied timing summary show the new pacing.
 
 Compare the same public clip for 20 seconds with v2, Automatic English ON and
 captions unheld. Check whether English follows current speech more closely,
@@ -169,7 +189,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.9.3) is shown at the top of Live history & settings. If there is still
+The current version (0.9.4) is shown at the top of Live history & settings. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.
@@ -302,7 +322,7 @@ text shares one translation. This gives older history capacity even during
 continuous speech. Short source pieces (<=220 characters, preferring sentence
 boundaries when available) bound the total batch source to <=660 characters,
 within the existing 800-character request ceiling. It still permits one request
-in flight, starts >=1s apart, at most 30 automatic attempts per 60s speech test.
+in flight, starts >=1s apart, at most 60 automatic attempts per 60s speech test (v0.9.4).
 No additional history worker, retries or speech-model changes were added.
 
 Automatic translation now requests strict JSON Schema: a translations map from
@@ -345,7 +365,7 @@ completing more paid requests.
 ### Readable captions without inventing speakers
 
 History shows every sentence of each available translation with visible breaks.
-The floating window shows the last short section in larger type, with previous
+The floating window shows the last short section, with equally sized previous
 context above it and no scrolling. Long text may be truncated on the overlay;
 Full text opens a frozen English copy, while history holds source disclosures.
 A provider commit can still contain more than one sentence or person.

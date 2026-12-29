@@ -11,6 +11,26 @@ capture -> rolling English captions**. A downloaded recording is not required.
 Captions should update during continuous speech, with provisional updates
 clearly distinguished from stabilized text.
 
+## Phrase readability and budget correction — v0.9.4
+
+User reports current phrase jumps before completion while previous phrase is
+readable, plus English stops at the attempt limit. The overlay previously put
+last sentence section in22pt and previous in15pt; a newly started sentence could
+promote a tiny fragment while shrinking the finished thought. Both slots now
+use20pt/three lines/fixed88px heights. This preserves equal reading prominence
+without delaying returned English. No sentence-final or speaker inference;
+provisional wording and clipped excerpts still possible. Long text/history tools
+remain. Physical readability still requires mini verification.
+
+Raise RollingTranslationPolicy.limit30->60 to cover one-second cadence through
+the existing60s test. One-in-flight, request interval, batching, models and speech
+cap remain. Notice explicitly names higher allowance/cost; status/counter/summary
+use policy limit. Existing offline scheduling fixture runs through the full
+budget, verifies no overlap/unchanged retry and exhaustion. This is a deliberate
+budget increase, not a dollar cap or unlimited session. No live inference here.
+Next mini check: same clip, read both slots, continue past30s, stop by60s and
+inspect attempt count/status. No claim that underlying speech latency is fixed.
+
 ## One-second translation pacing — v0.9.3
 
 User's v0.9.2 test reports ready-to-send peak30ms, handoff28ms, send call peak33ms,
@@ -97,7 +117,7 @@ automatic English in v0.5 on the personal Mac mini. Version 0.6 added experiment
 Scribe v3 Live speaker labels and timestamped, scrollable conversation history.
 V2 remains an explicit baseline option. The speech test lasts 60 seconds; English
 uses the existing Nemotron baseline, reasoning off, one request at a time, at
-least one second between starts and at most 30 automatic attempts per test.
+least one second between starts and at most 60 automatic attempts per test (v0.9.4).
 
 The user reports both Mandarin and English lag in v0.6. Version 0.6.1 restores
 v2 as default, with v3 speaker detection explicitly optional for comparison.

@@ -45,7 +45,7 @@ final class RollingTranslation: ObservableObject {
     func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
         if enabled && isSourceActive && attempts >= RollingTranslationPolicy.limit {
-            status = "The 30-attempt limit has been reached. Start a new speech test to reset it."
+            status = "The \(RollingTranslationPolicy.limit)-attempt limit has been reached. Start a new speech test to reset it."
             return
         }
         isEnabled = enabled
@@ -96,7 +96,7 @@ final class RollingTranslation: ObservableObject {
             if attempts >= RollingTranslationPolicy.limit && !translator.isRequesting {
                 timer?.cancel()
                 timer = nil
-                status = "30-attempt limit reached; automatic English stopped for this speech test."
+                status = "\(RollingTranslationPolicy.limit)-attempt limit reached; automatic English stopped for this speech test."
             }
             return
         }

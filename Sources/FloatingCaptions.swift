@@ -113,12 +113,16 @@ struct FloatingCaptionView: View {
             }
             Text(captions.presentation.current.flatMap { CaptionLayout.sections($0.text).dropLast().last }
                  ?? CaptionLayout.sections(captions.presentation.previous).last ?? " ")
-                .font(.system(size: 15)).foregroundStyle(.secondary).lineLimit(2)
-                .frame(height: 40, alignment: .topLeading)
+                .font(.system(size: 20, weight: .medium)).lineSpacing(3).lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .frame(height: 88, alignment: .topLeading)
+                .accessibilityLabel("Previous English phrase")
             Text(captions.presentation.current.map { CaptionLayout.sections($0.text).last ?? $0.text }
                  ?? "Waiting for translated speech…")
-                .font(.system(size: 22, weight: .medium)).lineSpacing(3).lineLimit(5)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .font(.system(size: 20, weight: .medium)).lineSpacing(3).lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .frame(height: 88, alignment: .topLeading)
+                .accessibilityLabel("Current English phrase; may be incomplete or revised")
             HStack {
                 Button("History") { captions.showHistory() }
                 Button("Full text") {
