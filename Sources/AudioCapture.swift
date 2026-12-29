@@ -367,6 +367,8 @@ struct SpeechTestView: View {
                 .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
             Text("V3 speaker support through OpenRouter still needs live verification. If rejected, stop capture, uncheck this option and test the v2 baseline; there is no automatic model fallback.")
                 .font(.caption).foregroundStyle(.secondary)
+            Text("V2 is the default for the latency comparison. Speaker labels use v3; compare the same clip before trading caption speed for speaker information.")
+                .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button("Start transcription…") { confirmUpload = true }
                     .disabled(capture.isBusy || capture.isCapturing || capture.selectedPID == 0)
@@ -378,6 +380,18 @@ struct SpeechTestView: View {
                     .foregroundStyle(transcription.isConnected ? .orange : .secondary)
             }
             Text(transcription.status).font(.caption).textSelection(.enabled)
+            HStack {
+                if let seconds = transcription.firstTextAfterAudioSeconds {
+                    Text(String(format: "First text after first audio send: %.2fs", seconds))
+                }
+                if let last = transcription.lastTextReceivedAt {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text("Last text event: \(Int(max(0, context.date.timeIntervalSince(last))))s ago")
+                    }
+                }
+            }.font(.caption).monospacedDigit()
+            Text("Speech timing includes silence before playback and network/model delay; it is not measured word-to-caption latency.")
+                .font(.caption).foregroundStyle(.secondary)
             TranslationTestView(translation: translation, rolling: rolling, transcript: transcription.transcript)
             DisclosureGroup("Live Mandarin transcript and audio counters") {
                 ScrollView {

@@ -14,18 +14,27 @@ clearly distinguished from stabilized text.
 ## Current implementation
 
 The user verified selected-application audio, live Mandarin transcription and
-automatic English in v0.5 on the personal Mac mini. Version 0.6 adds experimental
+automatic English in v0.5 on the personal Mac mini. Version 0.6 added experimental
 Scribe v3 Live speaker labels and timestamped, scrollable conversation history.
 V2 remains an explicit baseline option. The speech test lasts 60 seconds; English
 uses the existing Nemotron baseline, reasoning off, one request at a time, at
 least two seconds between starts and at most 30 automatic attempts per test.
 
-Committed rows get translation priority over the newest live draft. Delayed
-speaker events enrich commits; speaker merges correct earlier labels. Missing
-metadata is Unknown, never a speaker guessed by the translation model. Draft
-English remains tied to its actual source/voice estimate while being revised.
-History is bounded in memory and clears for each new test; no recording or
-transcript is saved to disk. Follow latest can be disabled to read older turns.
+The user reports both Mandarin and English lag in v0.6. Version 0.6.1 restores
+v2 as default, with v3 speaker detection explicitly optional for comparison.
+Translation selects the newest pending row, then backfills history when newer
+speech needs no request. Earlier rows can stay untranslated during ongoing
+speech. A separate latest-caption panel retains the last successful newest-row
+result while history changes; backfill doesn't replace it with old speech.
+Exact-source RAM caching preserves completed English across live/commit IDs and
+speaker boundary revisions. Different words/negations/punctuation aren't reused.
+Delayed speaker events enrich commits; missing attribution stays Unknown.
+History and the 64-entry translation cache clear for each new speech test; no
+recording or transcript is saved to disk. Follow latest can be disabled.
+
+Speech diagnostics show first text after first audio send (including any initial
+silence) and last transcript-event freshness. These are not acoustic latency
+measurements. The same model/request controls and limits are retained for text.
 
 Upstream v3 documents diarization; OpenRouter lists v3/native Scribe forwarding,
 but its generic endpoint capability flag says supports_diarization=false. Treat
@@ -75,8 +84,9 @@ session without sharing secrets or private meeting content.
 
 ## Next technical steps
 
-1. On the personal mini, test v0.6 with public two-speaker Mandarin for 20–30s.
-   Confirm admission, distinct labels, scrollback and source/result pairing.
+1. On the personal mini, compare the same 20–30s public clip in v2 (default) and
+   v3 (Speaker labels on). Check Mandarin arrival, Latest English and speech
+   timing separately. Confirm latest speech no longer queues behind old rows.
 2. Check unknown/revised labels, speech and text charges, and disconnect stopping
    requests. If v3 rejects the option, retain the safe status and test explicit v2.
 3. Evaluate recognition, speaker attribution and English separately against

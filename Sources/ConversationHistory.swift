@@ -38,6 +38,8 @@ struct ConversationEntry: Identifiable, Sendable {
 // exact text of a single row; it cannot invent speakers or real-world names.
 struct ConversationHistory {
     private(set) var entries: [ConversationEntry] = []
+    private var translations: [String: String] = [:]
+    private var translationOrder: [String] = []
 
     mutating func update(_ transcript: TranscriptText) {
         let old = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
@@ -50,6 +52,11 @@ struct ConversationHistory {
                            receivedAt: transcript.partialReceivedAt, provisional: true,
                            awaitingSpeakers: false, transcript: transcript)
         entries = turns.suffix(256).map { turn in
+            // Exact source reuse survives live -> committed IDs and speaker
+            // boundary changes. Never reuse a paraphrase or a text prefix.
+            if let english = translations[turn.source] {
+                return ConversationEntry(turn: turn, english: english, translatedTurn: turn)
+            }
             // Speaker-only changes keep English; changed text invalidates it.
             let previous = old[turn.id]
             if let previous, let translated = previous.translatedTurn,
@@ -62,13 +69,21 @@ struct ConversationHistory {
     }
 
     var nextSnapshot: TranslationSnapshot? {
-        // Preserve missed conversation: committed rows get priority over drafts.
-        // Skip superseded partials rather than queuing every interim revision.
-        let pending = entries.filter { $0.english == nil || $0.translatedTurn?.source != $0.turn.source }
-        return (pending.first(where: { !$0.turn.isProvisional }) ?? pending.last)?.turn.snapshot
+        // Live captions must not queue behind old history. The newest pending
+        // row wins; older rows fill only while newer speech needs no request.
+        entries.last(where: { $0.english == nil || $0.translatedTurn?.source != $0.turn.source })?.turn.snapshot
     }
 
     mutating func accept(_ english: String, for snapshot: TranslationSnapshot, requestedTurn: ConversationTurn? = nil) {
+        if translations[snapshot.source] == nil { translationOrder.append(snapshot.source) }
+        translations[snapshot.source] = english
+        while translationOrder.count > 64 { translations.removeValue(forKey: translationOrder.removeFirst()) }
+        // A result can arrive after its live row became committed. Only an
+        // exact source match may transfer the English to a different row ID.
+        for position in entries.indices where entries[position].turn.source == snapshot.source {
+            entries[position].english = english
+            entries[position].translatedTurn = entries[position].turn
+        }
         guard let position = entries.firstIndex(where: { $0.id == snapshot.turnID }) else { return }
         let current = entries[position].turn
         guard current.source == snapshot.source || (current.isProvisional && requestedTurn?.isProvisional == true) else { return }

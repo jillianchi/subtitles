@@ -1,14 +1,16 @@
 # Conversation Companion — live transcription lesson
 
 The app has a **real audio test** and a separate **text simulation** tab.
-Version **0.6** adds timestamped conversation history, automatic English per row
+Version **0.6.1** adds timestamped conversation history, automatic English per row
 and **experimental speaker labels** using ElevenLabs Scribe v3 Live through
-OpenRouter. Uncheck speaker labels to use the earlier v2 baseline. The speech
+OpenRouter. Speaker labels default OFF, using the earlier v2 baseline; enable
+them explicitly to compare the experimental v3 speech path. The speech
 test still ends after 60 seconds. The local meter alone sends no audio.
 
 The user verified browser capture, live Mandarin transcription and automatic
-English in v0.5 on the personal Mac mini. Speaker labels in v0.6 still need a live
-test; compilation and synthetic checks do not establish provider compatibility,
+English in v0.5 on the personal Mac mini. The user reports that v0.6 English and Mandarin are both delayed. V0.6.1
+corrects the oldest-first translation queue and adds speech timing; v3 speaker
+accuracy and the source of the upstream speech delay still need a live comparison; compilation and synthetic checks do not establish provider compatibility,
 Mandarin speaker accuracy, cost or delay. The text tab remains authored captions
 on a timer, unrelated to captured audio.
 
@@ -90,7 +92,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.6) is shown at the bottom of the real-audio tab. If there is still
+The current version (0.6.1) is shown at the bottom of the real-audio tab. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.
@@ -127,7 +129,7 @@ OpenRouter/ElevenLabs settings, not by this local no-recording behavior.
 
 ### Model, protocol and cost
 
-The speaker test uses `elevenlabs/scribe-v3-live`, present in the user's earlier
+The optional speaker test uses `elevenlabs/scribe-v3-live`, present in the user's earlier
 realtime catalog. Upstream documents `diarize=true` for v3 only; partial words can
 have unknown/revisable speaker IDs. A later `diarized_transcript` adds final word
 labels to a commit, correlated by `segment_index`. `speakers_merged` corrects
@@ -183,7 +185,7 @@ References checked for this lesson:
 
 ## Automatic English during speech
 
-In version 0.6, keep **Automatic English during speech** checked, select the
+In version 0.6.1, keep **Automatic English during speech** checked, select the
 browser and click **Start transcription…**. The start notice covers both audio
 upload and repeated text-model requests. Test a public Mandarin conversation
 with two distinct voices for 20–30 seconds.
@@ -207,20 +209,48 @@ entries are retained in memory for the test (bounded to 128 source segments /
 a new speech test clears history. **Follow latest** scrolls to incoming rows;
 uncheck it to read earlier speech without being pulled back to the bottom.
 
-The scheduler translates untranslated committed rows first, then the newest
-live draft, at most one request in flight with starts at least two seconds
-apart and at most 30 automatic attempts per test. This preserves conversation
-history but can delay live English if committed rows accumulate. Changed drafts
-are coalesced, not queued individually. Speaker-only corrections retain English
-when its source is unchanged; changed text or speaker boundaries can require
-another translation. The model translates a single row, without previous-turn
-context; speaker attribution comes exclusively from the audio service.
+The scheduler translates the **newest pending row first**, at most one request
+in flight with starts at least two seconds apart and at most 30 automatic
+attempts per test. Superseded drafts aren't queued individually. Older history
+fills from newest to oldest only while newer speech needs no request; continuous
+speech can leave earlier rows untranslated. History is not guaranteed complete.
+This replaces v0.6's oldest-committed-first scheduling, which could put live
+captions behind a growing backlog.
+
+A **Latest English** panel keeps the last successful newest-row caption visible
+with its original source and voice estimate, even when that live row becomes a
+commit or splits into speaker turns. Older backfill responses do not replace
+this panel. It can still lag behind speech and is not proof of live accuracy.
+
+Up to 64 successful translations are cached by exact source text in memory for
+this test. Exact-source reuse survives live-to-commit IDs and corrected speaker
+boundaries without another model request. Changed words, negations or even
+punctuation do not match; no prefix/approximate matching is used. Labels still
+come from the audio service. Cached text is not a durable transcript and clears
+on a new test. The model translates each row without previous-turn context.
 
 Previous live English stays visible with its original source and attribution
-while an update is pending. A late result for a previous live turn cannot attach
-to the next speaker's live row. Translations still return as whole responses,
-not word-by-word streaming. On disconnect, untranslated rows stay marked as
-unavailable rather than silently completing more paid requests.
+while an update is pending. A late result transfers to a different row only
+when the source text matches exactly, never by assuming it is the next speaker.
+Translations still return as whole responses, not word-by-word streaming. On
+disconnect, untranslated rows stay marked as unavailable rather than silently
+completing more paid requests.
+
+### Compare speech delay separately
+
+Since the user also observes delayed Mandarin, scheduling alone cannot explain
+or fix the whole problem. V2 is now the default; speaker labels remain an
+explicit v3 option. Test the same public clip twice: v2 first, then stop capture
+and enable v3 speaker labels. Compare both Mandarin arrival and Latest English.
+The models/translation parameters, throttle, test duration and attempt cap are
+otherwise unchanged.
+
+**First text after first audio send** measures time until a nonempty transcript
+event, including silence before playback and network/model delay. **Last text
+event** shows event freshness, not the timestamp of the spoken words. These
+help isolate stages but do not measure acoustic word-to-caption latency. The
+existing text-request time measures only translation. Do not add these numbers
+and claim a measured end-to-end caption delay.
 
 Automatic mode is enabled by default but sends nothing until an explicit speech
 test starts. The 60s speech cap, disconnect, Stop capture, speech connection
@@ -250,7 +280,7 @@ This lesson connects the text output of speech recognition to a text model:
 Browser audio → Scribe → Mandarin transcript → manual snapshot → English
 ```
 
-To isolate one manual request in version 0.6:
+To isolate one manual request in version 0.6.1:
 
 1. Start transcription and play 10–15 seconds of public Mandarin speech.
 2. Click **Disconnect AI** to stop the time-based speech connection. Its text

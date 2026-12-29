@@ -28,6 +28,22 @@ struct TranslationTestView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Text(translation.status).font(.caption).textSelection(.enabled)
+            if let caption = rolling.latestCaption, let english = caption.english {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("LATEST ENGLISH · \((caption.translatedTurn ?? caption.turn).timeLabel) · \((caption.translatedTurn ?? caption.turn).speakerLabel)")
+                        .font(.caption.bold())
+                    Text(english).font(.title3).textSelection(.enabled)
+                    Text("Most recent live caption received; it can lag behind speech. It stays visible while the next update is processed.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    DisclosureGroup("Caption's Mandarin source") {
+                        Text(caption.translatedTurn?.source ?? caption.turn.source).textSelection(.enabled)
+                    }.font(.callout)
+                }
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.blue.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            }
+            Text("Conversation history · newest speech is translated first; older rows may wait")
+                .font(.caption).foregroundStyle(.secondary)
             Toggle("Follow latest · turn off to read earlier speech", isOn: $followLatest)
                 .toggleStyle(.checkbox).font(.caption)
             ScrollViewReader { proxy in
@@ -46,7 +62,7 @@ struct TranslationTestView: View {
                                 }.font(.caption)
                                 Text(entry.english ?? (rolling.isSourceActive && rolling.isEnabled &&
                                      (rolling.attempts < RollingTranslationPolicy.limit || translation.isRequesting)
-                                     ? "Waiting for English…" : "English unavailable · automatic translation off, stopped or at limit"))
+                                     ? "Waiting for English · newer speech has priority" : "English unavailable · automatic translation off, stopped or at limit"))
                                     .font(.title3).textSelection(.enabled)
                                     .foregroundStyle(entry.english == nil ? .secondary : .primary)
                                 if entry.turn.awaitingSpeakers {

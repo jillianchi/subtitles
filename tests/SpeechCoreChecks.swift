@@ -140,8 +140,10 @@ struct SpeechCoreChecks {
         precondition(history.entries[0].turn.speakerLabel == "Speaker 1")
         precondition(history.entries[1].turn.speakerLabel == "Speaker 2")
         precondition(history.entries[0].turn.timeLabel == "00:00")
-        precondition(history.nextSnapshot?.source == "你好。") // history before live
-        let first = history.nextSnapshot!
+        precondition(history.nextSnapshot?.source == "下一句") // live before history
+        history.accept("Next sentence", for: history.nextSnapshot!)
+        precondition(history.nextSnapshot?.source == "可以。") // newest committed before older
+        let first = history.entries[0].turn.snapshot
         history.accept("Hello.", for: first)
         precondition(history.entries[0].english == "Hello.")
         precondition(history.nextSnapshot?.source == "可以。")
@@ -206,6 +208,64 @@ struct SpeechCoreChecks {
         precondition(unknown.segments.count == 128 && unknownHistory.entries.count == 128)
         precondition(Set(unknownHistory.entries.map(\.id)).count == 128)
         precondition(ConversationHistory().entries.isEmpty) // new test clears history
+        try checkLivePriority()
         print("Speaker history checks passed: split turns, delayed/duplicate events, speaker merges, source/result alignment, live revisions, unknown labels and bounded requests. Synthetic fixtures only.")
+    }
+
+    static func checkLivePriority() throws {
+        // More history than could be translated in ten seconds must not hold
+        // the newest caption behind an oldest-first request queue.
+        var text = TranscriptText()
+        for index in 0..<12 {
+            try text.apply(type: "committed_transcript", text: "旧内容\(index)")
+        }
+        var history = ConversationHistory()
+        var policy = RollingTranslationPolicy()
+        for second in stride(from: 0, through: 12, by: 2) {
+            try text.apply(type: "partial_transcript", text: "最新内容\(second)")
+            history.update(text)
+            policy.update(snapshot: history.nextSnapshot)
+            let selected = policy.next(at: Double(second), requestInFlight: false)!
+            precondition(selected.source == "最新内容\(second)")
+            let turn = history.entries.last!.turn
+            history.accept("Latest \(second)", for: selected, requestedTurn: turn)
+        }
+        // When newer speech needs no request, old rows can still fill in.
+        precondition(history.nextSnapshot?.source == "旧内容11")
+
+        var transition = TranscriptText()
+        try transition.apply(type: "partial_transcript", text: "我们不需要。")
+        var transitionHistory = ConversationHistory()
+        transitionHistory.update(transition)
+        let requested = transitionHistory.entries.last!.turn
+        try transition.apply(type: "committed_transcript", text: "我们不需要。")
+        transitionHistory.update(transition)
+        precondition(transitionHistory.entries[0].id != requested.id)
+        // A late result survives the ID transition if and only if its source matches.
+        transitionHistory.accept("We do not need it.", for: requested.snapshot, requestedTurn: requested)
+        precondition(transitionHistory.entries[0].english == "We do not need it.")
+        precondition(transitionHistory.nextSnapshot == nil)
+        try transition.apply(ScribeEvent(message_type: "diarized_transcript", text: "我们不需要。", segment_index: 0,
+            words: [ScribeWord(text: "我们不需要。", start: 0, speaker_id: "speaker_1")]), receivedAt: 1)
+        transitionHistory.update(transition)
+        precondition(transitionHistory.entries[0].english == "We do not need it.")
+        precondition(transitionHistory.entries[0].turn.speakerLabel == "Speaker 2")
+        precondition(transitionHistory.nextSnapshot == nil)
+
+        // A result completed before commit is reusable too. Changed wording,
+        // including a changed negation, must never inherit that translation.
+        var early = TranscriptText()
+        try early.apply(type: "partial_transcript", text: "我们需要。")
+        var earlyHistory = ConversationHistory()
+        earlyHistory.update(early)
+        earlyHistory.accept("We need it.", for: earlyHistory.nextSnapshot!)
+        try early.apply(type: "committed_transcript", text: "我们需要。")
+        earlyHistory.update(early)
+        precondition(earlyHistory.entries[0].english == "We need it.")
+        try early.apply(type: "committed_transcript", text: "我们不需要。")
+        earlyHistory.update(early)
+        precondition(earlyHistory.entries[1].english == nil)
+        precondition(earlyHistory.nextSnapshot?.source == "我们不需要。")
+        print("Live-priority regression checks passed: newest speech wins over a 12-row backlog, exact-source results survive commits, and changed negations are not reused.")
     }
 }

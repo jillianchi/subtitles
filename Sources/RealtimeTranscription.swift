@@ -22,7 +22,10 @@ final class RealtimeTranscription: ObservableObject {
     @Published private(set) var transcript = TranscriptText()
     @Published private(set) var chunksSent = 0
     @Published private(set) var status = "Ready for a 60-second Mandarin transcription test."
-    @Published var speakerLabels = true
+    @Published var speakerLabels = false
+    @Published private(set) var firstTextAfterAudioSeconds: Double?
+    @Published private(set) var lastTextReceivedAt: Date?
+    private var firstAudioSentAt: Double?
     private var startedAt = 0.0
     private var socket: URLSessionWebSocketTask?
     private var urlSession: URLSession?
@@ -37,6 +40,9 @@ final class RealtimeTranscription: ObservableObject {
         let key = try LocalSpeechConfiguration.loadKey()
         transcript = TranscriptText()
         chunksSent = 0
+        firstTextAfterAudioSeconds = nil
+        lastTextReceivedAt = nil
+        firstAudioSentAt = nil
         isConnecting = true
         status = "Connecting to Scribe through OpenRouter…"
         let token = generation
@@ -81,6 +87,12 @@ final class RealtimeTranscription: ObservableObject {
                         guard let self, self.generation == token else { return }
                         switch event.type {
                         case "partial_transcript", "committed_transcript", "committed_transcript_with_timestamps", "diarized_transcript", "speakers_merged":
+                            if let text = event.text, !text.isEmpty {
+                                self.lastTextReceivedAt = Date()
+                                if self.firstTextAfterAudioSeconds == nil, let sentAt = self.firstAudioSentAt {
+                                    self.firstTextAfterAudioSeconds = ProcessInfo.processInfo.systemUptime - sentAt
+                                }
+                            }
                             try self.transcript.apply(event, receivedAt: ProcessInfo.processInfo.systemUptime - self.startedAt)
                             self.onTranscriptChanged?(self.transcript)
                             self.status = "Receiving Mandarin text. Provisional words can change as speech continues."
@@ -130,6 +142,7 @@ final class RealtimeTranscription: ObservableObject {
             do {
                 while self.generation == token, !Task.isCancelled, !self.pending.isEmpty {
                     let chunk = self.pending.removeFirst()
+                    if self.firstAudioSentAt == nil { self.firstAudioSentAt = ProcessInfo.processInfo.systemUptime }
                     try await connection.send(.string(ScribeWire.audioMessage(chunk)))
                     guard self.generation == token else { return }
                     self.chunksSent += 1
