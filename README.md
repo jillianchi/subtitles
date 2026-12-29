@@ -1,12 +1,43 @@
 # Subtitles
 
-A small macOS app for following speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.12.10.
-Requires macOS 14 or later and compatible Apple developer tools.
+A native macOS app that captures audio from a selected application and displays
+English translations in a floating subtitle bar. Built with Swift, SwiftUI and
+AppKit, with speech recognition and translation routed through OpenRouter.
 
-## Build and open
+**Version:** 0.12.10 · **Status:** working prototype, tested with public audio.
 
-On the personal test Mac, quit the previous app before updating:
+## Run locally
+
+Requirements: macOS 14+, compatible Xcode Command Line Tools, an OpenRouter key
+with access to the configured models, and macOS capture permission. The build
+uses the host CPU architecture; it does not produce a universal binary.
+
+```sh
+git clone https://github.com/jillianchi/live-translation.git
+cd live-translation
+bash build.sh --install
+open "$HOME/Applications/Subtitles.app"
+```
+
+In the gear menu, choose **API key…** and save your key to login Keychain. Select
+the application playing audio, grant capture access if requested, then click
+**Start** and **Show subtitles**. The source list refreshes automatically on launch,
+when returning to the app, and when opening the picker. It shows a shortlist of
+running browsers, meeting apps and media players, rather than detecting audio activity.
+
+Drag the floating bar to move it; resize its edges to adjust its size and text.
+History opens the main window. Its **…** menu contains Fit to screen width and
+Hide subtitles. The main window supports Light, Dark and System appearance.
+
+| Control | Effect |
+| --- | --- |
+| Start | Connects speech recognition and begins capture; translation follows automatically when enabled. |
+| Stop, main window | Disconnects AI and stops local audio capture. |
+| Stop AI, floating bar | Disconnects speech and translation; local capture can remain running. |
+| Hide subtitles | Hides the bar; capture and billing continue. |
+| Quit / close main window | Ends the app and its connections. |
+
+Quit before updating:
 
 ```sh
 git pull --ff-only
@@ -14,198 +45,213 @@ bash build.sh --install
 open "$HOME/Applications/Subtitles.app"
 ```
 
-This installs the app and its icon at a consistent location in your user
-Applications folder. No administrator access or downloaded packages are needed.
-The old Conversation Companion build is not deleted; quit it and use Subtitles
-for subsequent tests. To compile without installing, use `bash build.sh`, then
-`open ".build/Subtitles.app"`.
+## Architecture
 
-The app is assembled and signed in a fresh temporary directory outside Desktop
-and Documents, then copied directly to Applications. This avoids reusing Finder
-metadata from old builds. Temporary staging files are removed when the build ends.
-Only FinderInfo/ResourceFork metadata is removed from generated app files;
-quarantine and unrelated attributes are preserved. Cleanup errors are reported.
-A signing failure stops before installation. If it recurs after updating, share
-the full build error and `git log -1 --oneline`; repeating the same build alone
-won't establish its cause.
+The client owns capture, transcript state, request scheduling and presentation.
+There is no application backend, local inference server or model training step.
 
-## Set the API key once
-
-Open the gear menu → **API key…**, paste your OpenRouter key locally, and Save.
-The native app now uses your login **Keychain** instead of the project's `.env`.
-If you already have `.env`, copy its key into this dialog once on your Mac;
-there is no automatic import or folder access. Never share the key in chat.
-Saving a key does not start a session or make a network request.
-
-The native app no longer reads the project folder, so it should not need a
-Documents/Downloads folder grant for its credentials. A Keychain access prompt
-is different from folder access. If one appears, verify it names Subtitles.
-An explicitly supplied `OPENROUTER_API_KEY` environment variable still takes
-precedence for development; normal Finder launches use Keychain.
-
-The Python catalog and comparison tools continue using their own local `.env`.
-`python3 configure_openrouter.py` creates that file if needed. No key is copied
-into the app bundle, installer, icon, or Git.
-
-## Use
-
-1. Play public audio in a browser on this Mac.
-2. Open the app picker. Available apps load automatically at launch, when you
-   return to Subtitles, and each time you open the picker. If necessary, grant
-   audio capture access in System Settings and reopen when macOS requests it.
-3. The picker shows common browsers, meeting/chat apps, and media players,
-   with browsers first. Only running apps exposed by macOS are included. There
-   is no full-list option. The shortlist does not detect which app is making sound.
-4. Select the browser and click **Start** to begin immediately.
-5. Click **Show subtitles**. The bar initially sits above the Dock across the screen
-   containing the pointer. Drag the background to move it; drag its edges to
-   resize it; the text scales with the available width and height.
-   **… → Fit to screen width** restores the default width. Later openings restore
-   its position and size.
-6. **Stop** in the main window disconnects AI and stops local capture.
-
-The bar keeps History and Stop AI visible. The **…** menu contains only
-**Fit to screen width** and **Hide subtitles**. Hiding only affects the display;
-audio/model charges continue. In the main window, choose **gear →
-Appearance → Light, Dark or System**. The choice is remembered; System is the
-default. Both appearances use neutral charcoal accents instead of green. The
-floating subtitle bar stays dark for readability over other windows.
-The bar's Stop AI control disconnects models but can leave local capture running;
-main-window Stop ends both. Closing the main window or quitting ends the app.
-
-The bar always reserves a previous-subtitle line above the current text. At the
-default height, current text is about 16pt and previous text about 12pt. Resizing
-scales the current text within 13–18pt and previous text within 11–13pt; very
-shallow bars use one current line to keep both subtitles and controls visible. Long text is
-an excerpt: open History to read the available result.
-Draft translations may change, including negations. Sentence breaks do not
-establish a speaker change. Scroll back in history to read a stable snapshot;
-**Jump to live** resumes following. History is in memory and clears on a new
-session. This version removes the authored preview page.
-
-The Dock icon uses a dark charcoal subtitle mark on a white background. Quit the
-old version before installing. If a pinned Dock shortcut still shows the old
-color, remove that shortcut and drag the updated app from Applications back
-into the Dock.
-
-## Local storage and moving to another Mac
-
-There is no transcript/history folder and the app does not save audio recordings.
-History stays in memory, is bounded during long sessions, and clears on a new
-session or when the app quits. The API key is stored in login Keychain; appearance
-and floating-window position are ordinary macOS preferences. Local in-memory
-history does not establish retention policies at OpenRouter or model providers.
-
-Earlier versions loaded credentials from the project’s `.env`; reading that file
-inside Desktop/Documents could cause macOS folder-access prompts. The native app
-no longer reads that file or requires the project directory to run. On another
-Mac, configure the API key locally and grant capture permission there. Keychain
-and capture prompts are separate from folder access. Rebuilt ad-hoc signatures
-can still cause renewed authorization prompts, as explained below.
-
-## Capture permission after rebuilding
-
-macOS checks an app's signed identity, rather than trusting its displayed name.
-The default build uses an **ad-hoc signature**: changing code changes the signed
-hash, which can cause capture or Keychain prompts again. Installing at a stable
-path helps avoid multiple copies, but does not solve ad-hoc identity changes.
-The rename preserves the existing bundle identifier.
-
-On the personal Mac mini, this read-only command shows usable signing identities:
-
-```sh
-security find-identity -v -p codesigning
+```mermaid
+flowchart LR
+    A[Selected macOS app] --> B[ScreenCaptureKit audio]
+    B --> C[PCM conversion and bounded send queue]
+    C --> D[OpenRouter realtime / Scribe]
+    D --> E[Partial and committed transcript]
+    E --> F[History and translation scheduler]
+    F --> G[OpenRouter chat completions / Nemotron]
+    G --> H[Validated translations by segment ID]
+    H --> I[Floating subtitles]
+    H --> J[Scrollable history]
 ```
 
-If it lists an Apple Development or Developer ID Application identity belonging
-to you, pass its quoted name or SHA-1 identity hash to the build:
+Capture runs on a serial queue. Complete audio chunks cross to the main actor,
+where a single sender feeds the WebSocket. The main actor also owns transcript
+state and translation scheduling. Network calls use async URLSession operations.
 
-```sh
-SUBTITLES_SIGNING_IDENTITY="YOUR_IDENTITY_FROM_THE_LIST" bash build.sh --install
+Speech recognition and translation are separate calls so their failures, costs
+and latency can be inspected independently. The tradeoff is an additional network
+and generation step between recognized speech and the English caption.
+
+### Technical specification
+
+| Component | Current implementation |
+| --- | --- |
+| Native client | Swift 6 language mode; SwiftUI main window, AppKit floating NSPanel and history scrolling; no third-party runtime packages. |
+| Capture | ScreenCaptureKit, scoped to one application, potentially including all its tabs/windows. No microphone capture or screen-image output. |
+| Audio transport | 16 kHz mono PCM16 little-endian; 100 ms / 3,200-byte chunks, base64-encoded in JSON WebSocket messages. |
+| Speech endpoint | `wss://openrouter.ai/api/alpha/realtime`, using the Scribe event protocol and provider voice activity detection (`commit_strategy=vad`). |
+| Speech model | `elevenlabs/scribe-v2-realtime`; optional experimental `elevenlabs/scribe-v3-live` with `diarize=true`. Language hint omitted for automatic detection. |
+| Translation endpoint | `POST https://openrouter.ai/api/v1/chat/completions`. |
+| Translation model | `nvidia/nemotron-3.5-lightning`; reasoning requested off, temperature 0, `max_tokens=1000`, nonstreaming response. |
+| Routing | Text provider chosen automatically with `require_parameters=true`; the native app does not pin a provider. Actual provider/model metadata is retained when returned. |
+| Scheduling | At least 1 s between text-request starts; one request in flight. Each batch contains the newest pending piece and up to two oldest distinct pending pieces. |
+| Input bounds | Automatic translation pieces: up to 220 characters each, up to 660 per batch. Manual snapshot path: up to 800 characters. These are character limits, not token limits. |
+| Output contract | Strict JSON Schema with a translation for every requested segment ID; local validation requires exact IDs, nonempty strings and `finish_reason=stop`. |
+| State bounds | Up to 128 retained source segments / about 20,000 committed source characters, 256 history rows, and a 64-entry exact-source translation cache. |
+| Timeouts | 15 s speech connection timeout; 8 s automatic text requests, 30 s manual text requests. No app-imposed active-session timer or request-count cap. |
+| Subtitle bar | Resizable NSPanel, initially screen width minus 32 px and 96 px tall; minimum 320 × 76 px. Current text scales within 13–18 pt, previous text within 11–13 pt. Position and size are remembered. |
+
+Model identifiers are configured in [SpeechProtocol.swift](Sources/SpeechProtocol.swift)
+and [TranslationProtocol.swift](Sources/TranslationProtocol.swift). Access and
+availability depend on the OpenRouter account and current service support. Language
+detection does not imply equal accuracy across languages or reliable switching.
+
+Each text request contains only its selected passages, not the preceding
+conversation. Batches can be out of chronological order, so the prompt explicitly
+forbids assuming shared speakers or references between items. This bounds request
+size but limits context-sensitive translation. English can change as recognition
+revises a partial transcript; the floating bar shows excerpts rather than a
+guaranteed complete sentence.
+
+### Request sequence
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant App as Native client
+    participant OS as ScreenCaptureKit
+    participant Speech as OpenRouter / Scribe
+    participant Text as OpenRouter / translation model
+    User->>App: Select source and Start
+    App->>App: Check capture permission and load local key
+    App->>OS: Revalidate selected application and display
+    App->>Speech: Authenticate WebSocket
+    Speech-->>App: session_started
+    App->>OS: Start selected-app audio capture
+    loop While capture and speech connection are active
+        OS-->>App: Audio samples
+        App->>Speech: Serialized 100 ms PCM chunks
+        Speech-->>App: Partial / committed transcript events
+        App->>App: Update bounded history and pending batch
+        opt Changed batch, translation enabled, pacing allows, no request in flight
+            App->>Text: Transcript segments + instructions + JSON Schema
+            Text-->>App: Translation map + usage / routing metadata
+            App->>App: Validate IDs and completion; update history and subtitle bar
+        end
+    end
+    User->>App: Stop in main window
+    App->>Speech: Close socket
+    App->>App: Cancel text request and automatic scheduling
+    App->>OS: Stop capture
 ```
 
-The successfully used identity is remembered locally under `.build`, so later
-`bash build.sh --install` calls reuse it. Cleaning `.build` removes this choice.
-The script fails if that identity cannot
-sign; it does not silently fall back to ad-hoc signing. The identity hash is an
-identifier, not a private key. If there are no valid identities, stable signing
-requires setting up a suitable certificate, such as through Xcode's account and
-certificate management. A consistent Apple signature can preserve authorization
-across rebuilds; macOS can still require initial grants or periodic confirmation.
-Do not reset permissions for unrelated apps. No identity-only custom signing
-requirement or privacy bypass is used.
+A speech failure stops automatic translation. A text failure disables automatic
+translation, but speech can remain connected. There are no automatic reconnects
+or paid retries; the user decides when to restart. Local cancellation cannot
+undo processing or charges already incurred at a provider.
 
-## Limits and data
+## Engineering iterations
 
-This remains a public-audio prototype. There is **no app-imposed session timer
-or translation request-count cap**. A session runs until Stop, quit, or a
-connection/service failure. The service can impose its own limits; this does not
-guarantee uninterrupted sessions. There is no automatic reconnection or paid retry.
-Speech charges continue during silence. Hiding the bar doesn't pause
-capture or billing. Start begins the session directly, without an app confirmation
-popup. macOS may still request its own capture or Keychain permission.
+The development sequence followed the same concerns as a small customer proof
+of concept: establish a working path, locate the bottleneck, test quality changes,
+then make the application usable and operable.
 
-Text requests remain at least one second apart, one in flight at a time, with up
-to three bounded source pieces per request. Unchanged input isn't sent repeatedly.
-A failed text request stops automatic translation rather than starting a retry
-loop; speech can stay connected, so Stop ends the session if you are finished.
-History remains bounded in memory (128 source segments / approximately 20,000
-source characters, up to 256 history rows), so older content rolls off during
-long sessions. It is not a complete meeting archive.
+| Step | Problem observed | Change and rationale |
+| --- | --- | --- |
+| 1. Establish the integration | A text simulation could validate the UI, but not capture, recognition or live delay. | Added selected-app capture and a local audio meter, checked realtime catalog access, then connected Scribe. Catalog access was treated separately from a successful inference session. |
+| 2. Automate the workflow | Translating a snapshot manually required a click for each update. | Added automatic requests from changing transcripts. Kept capture, recognition and translation as separate components to diagnose each stage. |
+| 3. Control stale work | English history fell behind continuous speech and caught up after playback paused. | Prioritized current speech, batched it with older pending pieces, shortened source pieces, suppressed repeated unchanged batches and cached exact-source results. One in-flight request bounds concurrency; old drafts cannot build an unbounded request queue. |
+| 4. Instrument latency | A slow caption did not identify whether capture, upload, recognition or translation was responsible. | Added handoff/send timings, queued-audio size, changed-partial cadence and text-request duration. Reduced translation start spacing from 2 s to 1 s after inspecting the pipeline. These measurements do not establish acoustic word-to-caption latency. |
+| 5. Diagnose translation quality | Some explanations became literal or lost the identity of a source term; recognition errors could resemble translation errors. | Refined general instructions for idiomatic English, terminology, negation, uncertainty and incomplete speech. Added fixed-text before/after comparisons to isolate translation from ASR, with optional provider pinning to reduce routing confounds. No fine-tuning or topic-specific prompt catalog. |
+| 6. Bound continuous operation | Early 60 s / request-count limits interrupted use; silent periods and failures made session state confusing. | Removed those prototype limits while retaining pacing, memory bounds and explicit failure states. Audio upload stops if roughly a second of unsent chunks accumulates rather than letting latency grow indefinitely. Sessions remain user-started, with no automatic reconnect. |
+| 7. Separate live reading from review | Growing paragraphs and moving history made it difficult to follow speech. | Moved current/previous captions into a resizable floating bar. History shows drafts promptly; deliberate scrollback freezes its displayed snapshot until Jump to live. Speaker labels remain experimental and never claim Zoom identities. |
+| 8. Package for repeat use | Project-file credentials caused folder-access friction; rebuilds affected permissions; the UI exposed too many controls. | Moved native credentials to Keychain, added a stable install path and optional signing identity, built bundles in fresh staging, and simplified the picker, appearance controls and floating menu. Broad distribution still needs signing/notarization and wider testing. |
 
-Capture is scoped to an **application**, potentially all its tabs/windows. The
-app sends audio to OpenRouter/ElevenLabs and recognized text to a translation
-model. It sends no microphone input or screen images and saves no audio or
-transcript to disk. Providers' retention settings apply independently.
-Speech billing includes silence while connected; text-token charges are additional.
-There is no local dollar cap. Check OpenRouter Activity for costs.
+[DEVELOPMENT.md](DEVELOPMENT.md) retains the detailed implementation history.
 
-The speech baseline is `elevenlabs/scribe-v2-realtime`. Experimental v3 speaker
-labels remain behind the gear menu; they are estimates, not Zoom participant
-names. Text uses `nvidia/nemotron-3.5-lightning` with reasoning disabled. The fixed `zh`
-language hint has been removed: Scribe predicts language when `language_code` is
-omitted. The translation contract uses a neutral `text` field and asks for English
-from the source transcript. This supports the speech service's supported
-languages; it is not a claim of coverage or equal accuracy in every language,
-dialect, mixed-language clip or mid-session language switch. The app adds no
-language banner. Models and per-request limits are unchanged.
+## Quality, latency and cost
 
-macOS **Help → Diagnostics…** retains transcript timing, audio levels, usage and
-manual tools. These are not part of the normal conversation screen. Numeric
-local timing does not establish voice-to-caption latency or isolate provider
-delay. Readability, recognition accuracy and translation quality require live
-review. Real meeting use requires appropriate authorization and data handling.
+Three separate checks matter: whether the speech transcript matches the audio,
+whether the English preserves that transcript, and whether the result arrives
+soon enough to read. Valid JSON only establishes the response format.
 
-## Development checks and prompt comparison
-
-Offline, without a key, capture, model calls or real Keychain access:
-
-```sh
-bash test_speech_core.sh
-python3 -m unittest discover -s tests -v
-```
-
-The Swift checks use synthetic speech/model events and mocked credential storage.
-The icon generator draws an original subtitle mark at native icon resolutions
-and verifies AppKit can decode the bundled ICNS. Native build/signature checks
-do not replace testing the actual window and macOS permissions on the mini.
-
-The separate manual prompt comparison still previews without a key or request:
+The manual comparison tool uses frozen before/after prompts and fixed input.
+It previews without reading a key or sending a request:
 
 ```sh
 python3 compare_translation.py
 python3 compare_translation.py --case data-residency --provider Fireworks
 ```
 
-Add `--send` on the personal test Mac to confirm up to two paid, sequential
-requests. It uses `.env`, not the native app's Keychain entry. The frozen prompt pair
-compares v0.9.5/v0.9.6; it does not represent the current language-neutral prompt. There are no
-retries; first failure stops the pair. It prints model/provider, elapsed time,
-reported cost and English, without saving results. Provider pinning disables
-fallback. One pair is a development comparison, not an accuracy or latency
-benchmark. See `TRANSLATION_QUALITY.md` for manual review criteria and
-`DEVELOPMENT.md` for implementation history.
+Add `--send` to confirm up to two sequential paid requests. These CLI tools use
+their own local `.env` (`python3 configure_openrouter.py`), independently of the
+native app's Keychain entry. Provider pinning applies to this comparison, not to
+normal app traffic.
 
-Language-detection behavior is documented in the [Scribe realtime API reference](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime):
-`language_code` is optional and the language is predicted automatically when omitted.
-This was checked without sending credentials or audio.
+The comparison reports text, model/provider, request ID, finish reason, elapsed
+time and reported cost. The targeted term example showed the revised prompt
+preserving the source term; both prompts preserved the key distinction in the
+data-residency example. These were manual development checks, not a representative
+benchmark or proof of general improvement. There is no automated quality score.
+See [review cases](TRANSLATION_QUALITY.md) and [frozen inputs](fixtures/prompt_comparison/README.md).
+Temperature zero still does not guarantee identical output across runs.
+
+**Help → Diagnostics…** exposes audio levels, send timings, transcript cadence,
+text-request duration and returned usage metadata. Socket-send completion does
+not prove server receipt. First transcript timing includes preceding silence;
+OS buffering before chunk creation is unmeasured. No p50/p95 end-to-end latency
+or cross-model accuracy result has been established.
+
+Speech-session charges include connected silence. Text-token charges are
+additional. The displayed text-cost sum includes only returned usage, excludes
+speech, and may omit cancelled/failed requests. There is no local dollar cap;
+OpenRouter Activity is the place to reconcile usage.
+
+## Data, credentials and packaging
+
+Audio is sent to OpenRouter/Scribe; selected recognized text is sent through
+OpenRouter to the translation provider. Transcript content is marked as untrusted
+data in the prompt. That instruction and schema validation are useful controls,
+not a guarantee against incorrect translations or prompt injection.
+
+The app writes no audio recordings or transcript-history files. History stays
+in memory, rolls off within its bounds, and clears on a new session or quit.
+Keychain holds the API key; macOS preferences hold appearance and window position.
+An explicitly supplied `OPENROUTER_API_KEY` environment variable overrides Keychain.
+Local storage behavior does not establish OpenRouter/provider retention policies.
+
+On another Mac, configure credentials and grant capture permission there. The
+native app no longer reads the project's `.env` or needs that folder to run.
+The app is intended for public-audio testing; work-meeting use needs an approved
+data-processing and model/provider path.
+
+`build.sh` compiles the app and vector-drawn icon, assembles/signs in a temporary
+directory, then copies to `~/Applications/Subtitles.app` with `--install`. It
+removes only FinderInfo/ResourceFork metadata from generated bundles, preserves
+quarantine, and verifies the signature. No key is bundled.
+
+Default signing is ad-hoc, so rebuilds can trigger capture or Keychain prompts.
+To use an existing signing identity:
+
+```sh
+SUBTITLES_SIGNING_IDENTITY="YOUR_SIGNING_IDENTITY" bash build.sh --install
+```
+
+The build remembers a successfully supplied identity under ignored `.build` and
+fails if it cannot sign with it. Consistent signing can preserve authorization;
+macOS still controls permission prompts. A notarized installer, update mechanism,
+managed authentication and broader device/long-session testing remain distribution work.
+
+## Source and checks
+
+| Files | Responsibility |
+| --- | --- |
+| `AudioCapture.swift`, `AudioAppSuggestions.swift` | Source discovery, permissions, capture, PCM handoff and start/stop controls. |
+| `RealtimeTranscription.swift`, `SpeechProtocol.swift` | WebSocket lifecycle, serialized sends and transcript event parsing. |
+| `ConversationHistory.swift`, `RollingTranslation*.swift` | Segment state, exact-source reuse, batch selection and request pacing. |
+| `TextTranslation.swift`, `TranslationProtocol.swift` | HTTP lifecycle, prompt/schema construction and response validation. |
+| `FloatingCaptions.swift`, `Subtitle*.swift`, `FollowingHistoryView.swift` | Overlay, presentation and stable history scrolling. |
+| `AppCredentials.swift`, `APIKeyView.swift` | Keychain storage and local key setup. |
+| `Tools/GenerateIcon.swift`, `Tools/BundleMetadata.sh`, `build.sh` | Icon generation, bundle metadata cleanup and signing. |
+
+Offline checks require no key, capture, model inference or real Keychain access:
+
+```sh
+bash test_speech_core.sh
+python3 -m unittest discover -s tests -v
+```
+
+They cover synthetic transcript events, batch IDs and response validation,
+request pacing, bounded state, failure responses, caption layout,
+mocked credentials, catalog checks and comparison-tool transport. Compilation
+and signature checks do not replace live review of macOS permissions, readability,
+recognition quality or meeting-length operation.
