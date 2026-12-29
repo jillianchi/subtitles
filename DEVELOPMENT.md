@@ -30,7 +30,7 @@ Exact-source RAM caching preserves completed English across live/commit IDs and
 speaker boundary revisions. Different words/negations/punctuation aren't reused.
 Delayed speaker events enrich commits; missing attribution stays Unknown.
 History and the 64-entry translation cache clear for each new speech test; no
-recording or transcript is saved to disk. Follow latest can be disabled.
+recording or transcript is saved to disk. History follows automatically, and holds a snapshot during deliberate scrollback.
 
 V0.6.2 addresses the screenshot's one-paragraph display: latest English shows
 only its last two short text sections, with expandable full English and source.
@@ -38,6 +38,22 @@ History keeps the full available translation with sentence breaks. Formatting
 uses macOS NaturalLanguage locally, bounded to 220 chars per display section;
 no request/scheduler/model changes. It doesn't create speaker turns or segment
 word timings. V2 has no attribution, so Unknown remains correct.
+
+Version 0.7 addresses the jumping/space-heavy UI. The main real-audio page is
+fixed, with a 190px latest-English panel (up to five visible lines), a dedicated
+completed-turn history scroll view taking the remaining space, and collapsed
+settings/diagnostics. Provisional updates don't enter history. Upward user
+scrolling holds a snapshot while the live panel continues; Jump to live or
+scrolling back to the bottom refreshes history and resumes following. Only
+AppKit user-scroll events may pause following; content growth doesn't. Opening
+caption info holds the selected caption in a popover instead of expanding the
+main layout. No model, scheduling, credential, capture or billing changes.
+
+User tentatively reports speaker detection works but can't assess while UI
+jumps; no exact label evidence or accuracy measurement supplied. Native compile
+and offline protocol checks don't establish scroll-wheel/scrollbar behaviour;
+personal mini must test continuous playback, held scrollback, jump-to-live,
+Mandarin disclosure height and window resizing. No capture/session run here.
 
 Speech diagnostics show first text after first audio send (including any initial
 silence) and last transcript-event freshness. These are not acoustic latency
@@ -91,9 +107,9 @@ session without sharing secrets or private meeting content.
 
 ## Next technical steps
 
-1. On the personal mini, compare the same 20–30s public clip in v2 (default) and
-   v3 (Speaker labels on). Check Mandarin arrival, Latest English and speech
-   timing separately. Confirm latest speech no longer queues behind old rows.
+1. On the personal mini, test v0.7 while public audio keeps playing. Confirm
+   caption placement and history following, then scroll back, check held text
+   while live captions continue, and Jump to live. Test resizing and disclosures.
 2. Check unknown/revised labels, speech and text charges, and disconnect stopping
    requests. If v3 rejects the option, retain the safe status and test explicit v2.
 3. Evaluate recognition, speaker attribution and English separately against

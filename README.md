@@ -1,7 +1,7 @@
 # Conversation Companion — live transcription lesson
 
 The app has a **real audio test** and a separate **text simulation** tab.
-Version **0.6.2** adds timestamped conversation history, automatic English per row
+Version **0.7** provides timestamped conversation history, automatic English per row
 and **experimental speaker labels** using ElevenLabs Scribe v3 Live through
 OpenRouter. Speaker labels default OFF, using the earlier v2 baseline; enable
 them explicitly to compare the experimental v3 speech path. The speech
@@ -92,7 +92,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.6.2) is shown at the bottom of the real-audio tab. If there is still
+The current version (0.7) is shown at the bottom of the real-audio tab. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.
@@ -185,7 +185,7 @@ References checked for this lesson:
 
 ## Automatic English during speech
 
-In version 0.6.2, keep **Automatic English during speech** checked, select the
+In version 0.7, keep **Automatic English** checked, select the
 browser and click **Start transcription…**. The start notice covers both audio
 upload and repeated text-model requests. Test a public Mandarin conversation
 with two distinct voices for 20–30 seconds.
@@ -206,8 +206,11 @@ receipt time when audio timing isn't available. Long rows are split into at
 most 800-character pieces without silently dropping their beginning. Earlier
 entries are retained in memory for the test (bounded to 128 source segments /
 20,000 source characters and 256 displayed rows), not saved to disk. Starting
-a new speech test clears history. **Follow latest** scrolls to incoming rows;
-uncheck it to read earlier speech without being pulled back to the bottom.
+a new speech test clears history. The current caption stays in a fixed area,
+separate from completed-turn history. History automatically follows new turns;
+scrolling up holds a snapshot while live captions continue. **Jump to live**
+loads the latest history and resumes following. Scrolling back to the bottom
+also resumes following. There is no manual Follow latest checkbox.
 
 The scheduler translates the **newest pending row first**, at most one request
 in flight with starts at least two seconds apart and at most 30 automatic
@@ -217,7 +220,7 @@ speech can leave earlier rows untranslated. History is not guaranteed complete.
 This replaces v0.6's oldest-committed-first scheduling, which could put live
 captions behind a growing backlog.
 
-A **Latest English** panel keeps the last successful newest-row caption visible
+A fixed **Latest English** panel keeps the last successful newest-row caption visible
 with its original source and voice estimate, even when that live row becomes a
 commit or splits into speaker turns. Older backfill responses do not replace
 this panel. It can still lag behind speech and is not proof of live accuracy.
@@ -239,9 +242,10 @@ completing more paid requests.
 ### Readable captions without inventing speakers
 
 V0.6.2 fixes the long-paragraph display seen in the v2 test. The latest caption
-shows only the last two short text sections. **Full translation for this caption**
-expands the rest, even if later revisions mean it no longer matches a history
-row. History shows every sentence of each available translation with visible
+shows only the last two short text sections. In v0.7 it is bounded to five
+visible lines in a fixed-height panel. Its info button opens the full caption
+and Mandarin in a separate popover; it freezes that caption for reading, even
+if later revisions mean it no longer matches a history row. History shows every sentence of each available translation with visible
 breaks. A single provider commit can still contain a long conversation.
 
 Formatting uses macOS's built-in NaturalLanguage sentence tokenizer locally,
@@ -255,6 +259,37 @@ Sentence boundaries are not speaker turns. V2 supplies no voice labels, so
 Unknown is expected. Only the optional v3 test can supply estimated speaker
 identities; its latency and compatibility remain to be established. Formatting
 cannot recover that information from the screenshot's text alone.
+
+### Hands-free live view (v0.7)
+
+The main page no longer scrolls. The caption stays fixed above a dedicated
+completed-turn history pane, which gets the remaining window space. Only
+completed speech enters that pane; changing provisional words updates the
+caption in place. Transcript commits are provider segments, not necessarily
+sentence or speaker boundaries. The speech/translation models, scheduling,
+limits and experimental speaker setting are unchanged by this UI update.
+
+While following, the history viewport stays at the bottom as completed turns
+and their translations arrive. It doesn't rebuild for provisional-only updates.
+A deliberate upward wheel/trackpad scroll or scrollbar drag holds the current
+history snapshot and shows **Jump to live**; incoming English still updates the
+fixed caption. This prevents late translations and speaker corrections from
+moving the text being read. Jump to live, or scrolling to the bottom, refreshes
+the snapshot and resumes hands-free following. A new speech test resets it.
+
+**Audio settings & diagnostics** and **Translation diagnostics & manual tools**
+are collapsed by default. Speaker labels and automatic-English toggles, source
+selection, start/disconnect/stop and the billing indicator remain visible.
+Reading history does not pause capture, transcription, translation or billing.
+Only Disconnect AI / Stop capture / the existing test limit closes AI work.
+
+This uses native AppKit scroll events for macOS 14 compatibility. Native build
+and offline protocol tests don't verify actual trackpad/scrollbar handling.
+Test continuously on the personal mini: hands off while several turns arrive;
+then scroll back while audio keeps playing; confirm text holds while the live
+caption updates; click Jump to live and confirm automatic following resumes.
+Also open/close a Mandarin disclosure and resize the window. Model latency and
+speaker attribution accuracy require separate evaluation.
 
 ### Compare speech delay separately
 
@@ -300,7 +335,7 @@ This lesson connects the text output of speech recognition to a text model:
 Browser audio → Scribe → Mandarin transcript → manual snapshot → English
 ```
 
-To isolate one manual request in version 0.6.2:
+To isolate one manual request in version 0.7, expand **Translation diagnostics & manual tools**:
 
 1. Start transcription and play 10–15 seconds of public Mandarin speech.
 2. Click **Disconnect AI** to stop the time-based speech connection. Its text
@@ -406,6 +441,8 @@ bash test_speech_core.sh
 - `Sources/SpeechProtocol.swift`: local config parsing, PCM16 encoding, Scribe
   event shapes and transcript revisions. Offline checks use fictional keys and
   synthetic samples; no real `.env` or network access is needed.
+- `Sources/FollowingHistoryView.swift` and `Sources/HistoryFollowPolicy.swift`:
+  native user-scroll detection, held history snapshots and jump-to-live handling.
 - `Sources/CaptionLayout.swift`: local sentence sections and bounded latest
   preview, with no speaker inference or additional model requests.
 - `Sources/ConversationHistory.swift`: speaker turns, source/result alignment,

@@ -27,7 +27,7 @@ struct ConversationTurn: Identifiable, Sendable, Equatable {
     }
 }
 
-struct ConversationEntry: Identifiable, Sendable {
+struct ConversationEntry: Identifiable, Sendable, Equatable {
     var turn: ConversationTurn
     var english: String?
     var translatedTurn: ConversationTurn?
