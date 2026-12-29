@@ -1,7 +1,7 @@
 # Subtitles
 
-A small macOS app for following Mandarin speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.11.1.
+A small macOS app for following speech in English. Select the app
+playing audio, start a session, and open a floating subtitle bar. Version 0.12.0.
 Requires macOS 14 or later and compatible Apple developer tools.
 
 ## Build and open
@@ -46,13 +46,15 @@ into the app bundle, installer, icon, or Git.
 
 ## Use
 
-1. Play public Mandarin audio in a browser on this Mac.
+1. Play public audio in a browser on this Mac.
 2. Click the refresh arrow beside the app picker. If necessary, grant audio
    capture access in System Settings and reopen the app when macOS requests it.
 3. Select the browser, click **Start**, then confirm the upload/cost notice.
-4. Click **Show subtitles**. The bar initially sits above the Dock on the screen
+4. Click **Show subtitles**. The bar initially sits above the Dock across the screen
    containing the pointer. Drag the background to move it; drag its edges to
-   resize it. Later openings restore its position and size.
+   resize it; the text scales with the available width and height. The horizontal
+   arrows in its footer restore screen width. Later openings restore its position
+   and size.
 5. **Stop** in the main window disconnects AI and stops local capture.
 
 The bar has small controls for history, full text, Hold/Resume, Stop AI, and
@@ -60,7 +62,8 @@ hiding. Holding or hiding only affects the display; audio/model charges continue
 The bar's Stop AI control disconnects models but can leave local capture running;
 main-window Stop ends both. Closing the main window or quitting ends the app.
 
-The bar shows a single previous line and up to two current lines. Long text is
+The default bar shows up to two current lines. A previous line appears when
+you make it taller. Long text is
 an excerpt: use the full-text control or history to read the available result.
 Draft translations may change, including negations. Sentence breaks do not
 establish a speaker change. Scroll back in history to read a stable snapshot;
@@ -101,25 +104,39 @@ requirement or privacy bypass is used.
 
 ## Limits and data
 
-This remains a public-audio prototype. A session lasts **60 seconds including
-silence**, with up to **60 automatic translation attempts**, at least one second
-between starts, and one text request in flight. Requests contain up to three
-short source pieces, with the newest speech prioritized. No automatic paid
-retries, fallback or reconnection are added. Restarting is explicit.
+This remains a public-audio prototype. There is **no app-imposed session timer
+or translation request-count cap**. A session runs until Stop, quit, or a
+connection/service failure. The service can impose its own limits; this does not
+guarantee uninterrupted sessions. There is no automatic reconnection or paid retry.
+Speech charges continue during silence. Holding or hiding the bar doesn't pause
+capture or billing. The start notice explains these continuous-session terms.
+
+Text requests remain at least one second apart, one in flight at a time, with up
+to three bounded source pieces per request. Unchanged input isn't sent repeatedly.
+A failed text request stops automatic translation rather than starting a retry
+loop; speech can stay connected, so Stop ends the session if you are finished.
+History remains bounded in memory (128 source segments / approximately 20,000
+source characters, up to 256 history rows), so older content rolls off during
+long sessions. It is not a complete meeting archive.
 
 Capture is scoped to an **application**, potentially all its tabs/windows. The
 app sends audio to OpenRouter/ElevenLabs and recognized text to a translation
 model. It sends no microphone input or screen images and saves no audio or
 transcript to disk. Providers' retention settings apply independently.
 Speech billing includes silence while connected; text-token charges are additional.
-The time/request limits are not a dollar cap. Check OpenRouter Activity for costs.
+There is no local dollar cap. Check OpenRouter Activity for costs.
 
 The speech baseline is `elevenlabs/scribe-v2-realtime`. Experimental v3 speaker
 labels remain behind the gear menu; they are estimates, not Zoom participant
-names. Text uses `nvidia/nemotron-3.5-lightning` with reasoning disabled. Models,
-translation prompts, batching and session budgets are unchanged by the UI refresh.
+names. Text uses `nvidia/nemotron-3.5-lightning` with reasoning disabled. The fixed `zh`
+language hint has been removed: Scribe predicts language when `language_code` is
+omitted. The translation contract uses a neutral `text` field and asks for English
+from the source transcript. This supports the speech service's supported
+languages; it is not a claim of coverage or equal accuracy in every language,
+dialect, mixed-language clip or mid-session language switch. The app adds no
+language banner. Models and per-request limits are unchanged.
 
-Gear menu → **Diagnostics…** retains Mandarin timing, audio levels, usage and
+macOS **Help → Diagnostics…** retains transcript timing, audio levels, usage and
 manual tools. These are not part of the normal conversation screen. Numeric
 local timing does not establish voice-to-caption latency or isolate provider
 delay. Readability, recognition accuracy and translation quality require live
@@ -147,9 +164,14 @@ python3 compare_translation.py --case data-residency --provider Fireworks
 ```
 
 Add `--send` on the personal test Mac to confirm up to two paid, sequential
-requests. It uses `.env`, not the native app's Keychain entry. There are no
+requests. It uses `.env`, not the native app's Keychain entry. The frozen prompt pair
+compares v0.9.5/v0.9.6; it does not represent the current language-neutral prompt. There are no
 retries; first failure stops the pair. It prints model/provider, elapsed time,
 reported cost and English, without saving results. Provider pinning disables
 fallback. One pair is a development comparison, not an accuracy or latency
 benchmark. See `TRANSLATION_QUALITY.md` for manual review criteria and
 `DEVELOPMENT.md` for implementation history.
+
+Language-detection behavior is documented in the [Scribe realtime API reference](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime):
+`language_code` is optional and the language is predicted automatically when omitted.
+This was checked without sending credentials or audio.

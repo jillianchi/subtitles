@@ -91,7 +91,7 @@ struct SpeechTiming: Equatable, Sendable {
         Chunk ready to socket-send start: latest \(Self.milliseconds(latestReadyToSendSeconds)); peak \(Self.milliseconds(latestReadyToSendSeconds == nil ? nil : peakReadyToSendSeconds))
         Local socket-send call: latest \(Self.milliseconds(latestSendCallSeconds)); peak \(Self.milliseconds(latestSendCallSeconds == nil ? nil : peakSendCallSeconds))
         Peak queued audio (including active send): \(Self.milliseconds(peakOutstandingAudioSeconds))
-        Changed Mandarin partial updates: \(partialUpdates)
+        Changed transcript partial updates: \(partialUpdates)
         First partial after first send start: \(Self.seconds(firstPartialAfterSendSeconds))
         Time since last changed partial (at stop/copy): \(Self.seconds(partialAge(at: now)))
         Partial-update gaps: average \(Self.seconds(averagePartialGapSeconds)); largest \(Self.seconds(largestPartialGapSeconds))

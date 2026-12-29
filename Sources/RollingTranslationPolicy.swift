@@ -3,7 +3,6 @@ import Foundation
 // One latest snapshot, not a queue of increasingly stale transcript versions.
 struct RollingTranslationPolicy {
     static let interval = 1.0
-    static let limit = 60
     private(set) var latest: TranslationSnapshot?
     private(set) var attempts = 0
     private var lastStarted: TimeInterval?
@@ -16,7 +15,7 @@ struct RollingTranslationPolicy {
     mutating func update(snapshot: TranslationSnapshot?) { latest = snapshot }
 
     mutating func next(at time: TimeInterval, requestInFlight: Bool) -> TranslationSnapshot? {
-        guard !requestInFlight, attempts < Self.limit,
+        guard !requestInFlight,
               let latest, !latest.source.isEmpty, latest != lastRequested,
               lastStarted.map({ time - $0 >= Self.interval }) ?? true else { return nil }
         attempts += 1
@@ -26,7 +25,7 @@ struct RollingTranslationPolicy {
     }
 
     mutating func allowExplicitRetry() {
-        // A deliberate off/on may retry, but cannot reset timing or the budget.
+        // A deliberate off/on may retry, but cannot bypass request pacing.
         lastRequested = nil
     }
 }

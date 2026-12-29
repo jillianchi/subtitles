@@ -56,7 +56,7 @@ final class TextTranslation: ObservableObject {
         let transport = URLSession(configuration: config, delegate: NoRedirectSessionDelegate(), delegateQueue: nil)
         session = transport
         isRequesting = true
-        status = "Sending this Mandarin snapshot for English translation…"
+        status = "Sending this transcript snapshot for English translation…"
         let started = Date()
         task = Task { [weak self] in
             defer { transport.finishTasksAndInvalidate() }
@@ -78,7 +78,7 @@ final class TextTranslation: ObservableObject {
                 self.snapshot = source
                 succeeded = true
                 self.status = source.isProvisional
-                    ? "Snapshot translated. Its Mandarin source was provisional, so this English is provisional too."
+                    ? "Snapshot translated. Its Original text was provisional, so this English is provisional too."
                     : "Snapshot translated. Provider-committed speech can still contain recognition errors."
             } catch {
                 guard let self, self.generation == token else { return }

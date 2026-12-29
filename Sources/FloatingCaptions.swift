@@ -5,8 +5,8 @@ import SwiftUI
 final class FloatingCaptions: ObservableObject {
     @Published private(set) var presentation = SubtitlePresentation()
     @Published var aiActive = false
-    @Published var sessionEndsAt: Date?
-    @Published var speechStatus = "No speech test running. Start a test from History."
+    @Published var sessionStartedAt: Date?
+    @Published var speechStatus = "Not listening. Press Start in the main window."
     @Published var englishStatus = "Automatic English has not started."
     @Published var translationStatus = "No English request made."
     @Published var englishEnabled = true
@@ -27,7 +27,7 @@ final class FloatingCaptions: ObservableObject {
 
     func show() {
         if panel == nil {
-            let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 840, height: 136),
+            let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 96),
                 styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel],
                 backing: .buffered, defer: false)
             window.title = "Subtitles"
@@ -44,11 +44,11 @@ final class FloatingCaptions: ObservableObject {
             window.isOpaque = false
             window.backgroundColor = .clear
             window.hasShadow = true
-            window.contentMinSize = NSSize(width: 420, height: 126)
-            window.contentMaxSize = NSSize(width: 2000, height: 220)
+            window.contentMinSize = SubtitleBarLayout.minimumSize
+            window.contentMaxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: 300)
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             window.contentView = SubtitleHostingView(rootView: FloatingCaptionView(captions: self))
-            let frameName = "Subtitles.Bar.v1"
+            let frameName = "Subtitles.Bar.v2"
             let restored = window.setFrameUsingName(frameName)
             if !restored || !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(window.frame) }) {
                 let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main
@@ -58,6 +58,11 @@ final class FloatingCaptions: ObservableObject {
             panel = window
         }
         panel?.orderFrontRegardless()
+    }
+
+    func fitToScreen() {
+        guard let panel, let screen = panel.screen ?? NSScreen.main else { return }
+        panel.setFrame(SubtitleBarLayout.initialFrame(in: screen.visibleFrame), display: true)
     }
 
     func showHistory() {
@@ -91,66 +96,75 @@ struct FloatingCaptionView: View {
     @State private var showSessionDetails = false
 
     var body: some View {
-        VStack(spacing: 6) {
-            Text(captions.presentation.current.flatMap { CaptionLayout.sections($0.text).dropLast().last }
-                 ?? CaptionLayout.sections(captions.presentation.previous).last ?? " ")
-                .font(.system(size: 14)).foregroundStyle(.white.opacity(0.66)).lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .accessibilityLabel("Previous subtitle")
-            Text(captions.presentation.current.map { CaptionLayout.sections($0.text).last ?? $0.text }
-                 ?? "Waiting for speech…")
-                .font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
-                .multilineTextAlignment(.center).lineSpacing(2).lineLimit(2)
-                .frame(maxWidth: .infinity).frame(height: 46)
-                .accessibilityLabel("Current subtitle; wording may change")
-            HStack(spacing: 14) {
-                Button { showSessionDetails = true } label: {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(sessionLabel(at: context.date)).font(.system(size: 10)).monospacedDigit()
-                    }
-                }.help("Session status. Silence and holding captions do not pause billing.")
-                    .popover(isPresented: $showSessionDetails) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(captions.speechStatus)
-                            Text(captions.englishStatus)
-                            Text(captions.translationStatus)
-                            Text("The 60-second limit includes silence. Restart from the main window.")
-                        }.font(.callout).padding(16).frame(width: 340).textSelection(.enabled)
-                    }
-                Spacer()
-                Button { captions.showHistory() } label: { Image(systemName: "clock.arrow.circlepath") }
-                    .help("Open history").accessibilityLabel("Open history")
-                Button {
-                    inspectedText = captions.presentation.current?.text ?? "No subtitle yet"
-                    showFullText = true
-                } label: { Image(systemName: "text.alignleft") }
-                    .help("Read the full subtitle").accessibilityLabel("Read the full subtitle")
-                    .popover(isPresented: $showFullText) {
-                        ScrollView { Text(inspectedText).textSelection(.enabled).padding() }
-                            .frame(width: 420, height: 200)
-                    }
-                Button { captions.toggleHold() } label: {
-                    Image(systemName: captions.presentation.isHeld ? "play.fill" : "pause.fill")
-                }.help(captions.presentation.isHeld ? "Resume with the latest subtitle" : "Hold display; AI and charges continue")
-                    .accessibilityLabel(captions.presentation.isHeld ? "Resume subtitles" : "Hold subtitles")
-                Button { captions.stopAI?() } label: { Image(systemName: "stop.fill") }
-                    .disabled(!captions.aiActive).help("Stop AI").accessibilityLabel("Stop AI")
-                Button { captions.hide() } label: { Image(systemName: "xmark") }
-                    .help("Hide subtitles; session continues").accessibilityLabel("Hide subtitles")
-            }.font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).buttonStyle(.plain)
+        GeometryReader { geometry in
+            let font = SubtitleBarLayout.fontSize(in: geometry.size)
+            VStack(spacing: 4) {
+                if SubtitleBarLayout.showsPrevious(in: geometry.size) {
+                    Text(captions.presentation.current.flatMap { CaptionLayout.sections($0.text).dropLast().last }
+                         ?? CaptionLayout.sections(captions.presentation.previous).last ?? " ")
+                        .font(.system(size: min(16, font * 0.75)))
+                        .foregroundStyle(.white.opacity(0.66)).lineLimit(1)
+                        .frame(maxWidth: .infinity).frame(height: 20)
+                        .accessibilityLabel("Previous subtitle")
+                }
+                Text(captions.presentation.current.map { CaptionLayout.sections($0.text).last ?? $0.text }
+                     ?? "Waiting for speech…")
+                    .font(.system(size: font, weight: .medium)).foregroundStyle(.white)
+                    .multilineTextAlignment(.center).lineSpacing(2).lineLimit(2)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityLabel("Current subtitle; wording may change")
+                HStack(spacing: 10) {
+                    Button { showSessionDetails = true } label: {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Text(sessionLabel(at: context.date, compact: geometry.size.width < 500)).font(.system(size: 10)).monospacedDigit().lineLimit(1)
+                        }
+                    }.help("Session status. Silence and holding captions do not pause billing.")
+                        .popover(isPresented: $showSessionDetails) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text(captions.speechStatus)
+                                Text(captions.englishStatus)
+                                Text(captions.translationStatus)
+                                Text("The session stays active until stopped or disconnected. Silence, Hold and hiding the bar do not pause billing.")
+                            }.font(.callout).padding(16).frame(width: 340).textSelection(.enabled)
+                        }
+                    Spacer()
+                    Button { captions.fitToScreen() } label: { Image(systemName: "arrow.left.and.right") }
+                        .help("Fit to screen width").accessibilityLabel("Fit subtitles to screen width")
+                    Button { captions.showHistory() } label: { Image(systemName: "clock.arrow.circlepath") }
+                        .help("Open history").accessibilityLabel("Open history")
+                    Button {
+                        inspectedText = captions.presentation.current?.text ?? "No subtitle yet"
+                        showFullText = true
+                    } label: { Image(systemName: "text.alignleft") }
+                        .help("Read the full subtitle").accessibilityLabel("Read the full subtitle")
+                        .popover(isPresented: $showFullText) {
+                            ScrollView { Text(inspectedText).textSelection(.enabled).padding() }
+                                .frame(width: 420, height: 200)
+                        }
+                    Button { captions.toggleHold() } label: {
+                        Image(systemName: captions.presentation.isHeld ? "play.fill" : "pause.fill")
+                    }.help(captions.presentation.isHeld ? "Resume with the latest subtitle" : "Hold display; AI and charges continue")
+                        .accessibilityLabel(captions.presentation.isHeld ? "Resume subtitles" : "Hold subtitles")
+                    Button { captions.stopAI?() } label: { Image(systemName: "stop.fill") }
+                        .disabled(!captions.aiActive).help("Stop AI").accessibilityLabel("Stop AI")
+                    Button { captions.hide() } label: { Image(systemName: "xmark") }
+                        .help("Hide subtitles; session continues").accessibilityLabel("Hide subtitles")
+                }.font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).buttonStyle(.plain)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
         }
-        .padding(.horizontal, 20).padding(.vertical, 12)
-        .frame(minWidth: 420, maxWidth: .infinity, minHeight: 126, maxHeight: .infinity)
+        .frame(minWidth: SubtitleBarLayout.minimumSize.width, minHeight: SubtitleBarLayout.minimumSize.height)
         .background(Color(white: 0.07).opacity(0.92), in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.12), lineWidth: 1))
         .preferredColorScheme(.dark)
     }
 
-    private func sessionLabel(at now: Date) -> String {
-        if let ends = captions.sessionEndsAt {
-            let seconds = max(0, Int(ceil(ends.timeIntervalSince(now))))
+    private func sessionLabel(at now: Date, compact: Bool) -> String {
+        if let started = captions.sessionStartedAt {
+            let seconds = max(0, Int(now.timeIntervalSince(started)))
             let state = captions.presentation.isHeld ? "Held" : (captions.englishEnabled ? "Listening" : "English off")
-            return seconds > 0 ? "\(state) · \(seconds)s · charges apply" : "Ending…"
+            if compact { return "\(state) · charges apply" }
+            return "\(state) · \(String(format: "%02d:%02d", seconds / 60, seconds % 60)) · charges apply"
         }
         return captions.aiActive ? "AI running · charges apply" : "Stopped"
     }

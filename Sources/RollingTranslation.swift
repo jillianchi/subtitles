@@ -10,7 +10,7 @@ final class RollingTranslation: ObservableObject {
     @Published private(set) var unreportedAttempts = 0
     @Published private(set) var history = ConversationHistory()
     @Published private(set) var latestCaption: ConversationEntry?
-    @Published private(set) var status = "Automatic English is enabled for the next speech test; no requests until you start it."
+    @Published private(set) var status = "Automatic English is enabled for the next session; no requests until you start it."
     private let translator: TextTranslation
     private var policy = RollingTranslationPolicy()
     private var timer: Task<Void, Never>?
@@ -28,7 +28,7 @@ final class RollingTranslation: ObservableObject {
         history = ConversationHistory()
         latestCaption = nil
         isSourceActive = true
-        status = isEnabled ? "Waiting for Mandarin words; English will update automatically." : "Automatic English is off. Manual translation remains available."
+        status = isEnabled ? "Waiting for speech; English will update automatically." : "Automatic English is off. Manual translation remains available."
         startTimer()
     }
 
@@ -44,14 +44,10 @@ final class RollingTranslation: ObservableObject {
 
     func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
-        if enabled && isSourceActive && attempts >= RollingTranslationPolicy.limit {
-            status = "The \(RollingTranslationPolicy.limit)-attempt limit has been reached. Start a new speech test to reset it."
-            return
-        }
         isEnabled = enabled
         if enabled {
             policy.allowExplicitRetry()
-            status = isSourceActive ? "Automatic English enabled." : "Automatic English enabled for the next speech test."
+            status = isSourceActive ? "Automatic English enabled." : "Automatic English enabled for the next session."
             startTimer()
             pump()
         } else {
@@ -93,11 +89,6 @@ final class RollingTranslation: ObservableObject {
     private func pump() {
         guard isEnabled, isSourceActive else { return }
         guard let source = policy.next(at: ProcessInfo.processInfo.systemUptime, requestInFlight: translator.isRequesting) else {
-            if attempts >= RollingTranslationPolicy.limit && !translator.isRequesting {
-                timer?.cancel()
-                timer = nil
-                status = "\(RollingTranslationPolicy.limit)-attempt limit reached; automatic English stopped for this speech test."
-            }
             return
         }
         attempts = policy.attempts

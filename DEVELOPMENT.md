@@ -1,3 +1,43 @@
+## Continuous sessions and adaptive bar — v0.12.0
+
+User has tried other languages and requests no Mandarin-specific UI, no 60s cutoff,
+less prominent diagnostics, and a thin width/height-adjustable bar with scaled
+text. Existing client still forced language_code=zh and Mandarin translation prompt;
+remove the hint and use language-neutral transcript instructions/text JSON keys.
+Public Scribe reference checked: omitted language_code predicts automatically.
+Do not claim all languages or seamless language switching have been tested.
+Frozen Python prompt comparison fixtures remain v0.9.5/v0.9.6 historical examples.
+
+Remove both active-session 60s deadline and automatic 60-attempt cap. Retain 15s
+connection timeout, 1s text pacing, single flight, unchanged-input suppression,
+bounded audio/backlog/history/source sizes and fail-stop on translation errors.
+No retry/reconnect/fallback. Start notice explicitly authorizes continuous charges,
+including silence, until Stop/quit/disconnect. Main/panel display elapsed time.
+History rolls off within existing memory bounds; no recording/export added.
+
+Help → Diagnostics replaces gear menu diagnostics; no language banner. Floating
+bar starts at screen visible width minus32px, 96px high, above Dock; min320x76,
+height up to300 and width no longer capped at2000. GeometryReader and native
+resizing let width/height determine bounded14–32pt font, independent of caption
+text. Previous context shown only at130px+ height. Horizontal-arrows button resets
+to screen width. New frame autosave name resets earlier tall saved dimensions once.
+No forced caption dwell, display animation or speaker identification added.
+
+New offline fixtures exercise 3602 paced requests over synthetic clock time,
+unchanged-input and overlap suppression, bounded history after400 commits,
+neutral source payloads for French/Japanese/English, omitted language hints for
+both models, full-width placement and resize-dependent fonts. This is not an
+hour-long real session or multilingual quality test. No capture/inference/keys.
+Native build/icon decode/strict signing checks pass using installed CLT and its
+26.5 SDK (the default 27 SDK lacks SwiftUI macro plugins in CLT). Swift offline
+checks, 14 Python tests, plist, shell and whitespace checks pass. Compiler emits
+an existing weak-capture diagnostic in SubtitlesApp; no build errors. Live
+multilingual detection, uninterrupted sessions and physical resizing still need
+mini verification. No license accepted or toolchain installed.
+Development Mac selected Xcode has an unaccepted license; per-command
+DEVELOPER_DIR selects already-installed Command Line Tools instead, without
+accepting a license, changing global selection or installing software.
+
 ## Finder metadata signing fix — v0.11.1
 
 Personal mini builds from Desktop. codesign rejected generated Subtitles.app:

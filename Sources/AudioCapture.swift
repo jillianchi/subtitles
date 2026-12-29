@@ -337,8 +337,6 @@ struct SpeechTestView: View {
                     Toggle("Translate automatically", isOn: Binding(get: { rolling.isEnabled }, set: { rolling.setEnabled($0) }))
                     Toggle("Speaker labels (experimental)", isOn: $transcription.speakerLabels)
                         .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
-                    Divider()
-                    Button("Diagnostics…") { showDiagnostics = true }
                 } label: { Image(systemName: "gearshape") }
                     .menuStyle(.borderlessButton).fixedSize()
                     .help("Settings").accessibilityLabel("Settings")
@@ -355,11 +353,9 @@ struct SpeechTestView: View {
                     .frame(width: 5, height: 5)
                 Text(transcription.isConnected ? "Listening · charges apply" : (transcription.isConnecting ? "Connecting…" : (translation.isRequesting ? "Translating…" : "Not listening")))
                 Spacer()
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(transcription.sessionEndsAt.map {
-                        "\(max(0, Int(ceil($0.timeIntervalSince(context.date)))))s remaining"
-                    } ?? "60-second limit")
-                        .monospacedDigit()
+                if let started = transcription.sessionStartedAt {
+                    Text(started, style: .timer).monospacedDigit()
+                        .accessibilityLabel("Session elapsed time")
                 }
             }.font(.system(size: 11)).foregroundStyle(.secondary)
             Text(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
@@ -368,6 +364,9 @@ struct SpeechTestView: View {
                 .help(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
             TranslationTestView(translation: translation, rolling: rolling, transcript: transcription.transcript)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .subtitlesDiagnostics)) { _ in
+            showDiagnostics = true
         }
         .sheet(isPresented: $showDiagnostics) {
             VStack(alignment: .leading, spacing: 16) {
@@ -382,7 +381,7 @@ struct SpeechTestView: View {
                 Divider()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        DisclosureGroup("Timing check · Mandarin delay") {
+                        DisclosureGroup("Transcription timing") {
                             SpeechTimingView(transcription: transcription, translation: translation)
                         }.font(.caption)
                         DisclosureGroup("Audio settings & diagnostics") {
@@ -391,8 +390,8 @@ struct SpeechTestView: View {
                                     Toggle("Experimental speaker labels · v3", isOn: $transcription.speakerLabels)
                                         .toggleStyle(.checkbox)
                                         .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
-                                    Text("Play a public Mandarin video in the selected app. Capture may include all its tabs/windows. No microphone, screen image output or recording to disk.")
-                                    Text("\(transcription.speakerLabels ? "Scribe v3 Live · experimental voice labels" : "Scribe v2 Realtime · no voice labels") via OpenRouter · Mandarin (zh)")
+                                    Text("Play a public video in the selected app. Capture may include all its tabs/windows. No microphone, screen image output or recording to disk.")
+                                    Text("\(transcription.speakerLabels ? "Scribe v3 Live · experimental voice labels" : "Scribe v2 Realtime · no voice labels") via OpenRouter")
                                     Text("V2 is the baseline. V3 speaker labels may affect delay and remain experimental through OpenRouter. There is no automatic model fallback or retry.")
                                     Text(transcription.status).textSelection(.enabled)
                                     Text(capture.status).textSelection(.enabled)
@@ -415,7 +414,7 @@ struct SpeechTestView: View {
                                         }
                                     }
                                     Text("Speech timing includes silence before playback and network/model delay; it is not word-to-caption latency. Speech billing includes silence while connected; text-token charges are additional. Changing views or reading history does not stop billing.")
-                                    DisclosureGroup("Full Mandarin transcript") {
+                                    DisclosureGroup("Full source transcript") {
                                         Text(transcription.transcript.committed).textSelection(.enabled)
                                         Text(transcription.transcript.partial).foregroundStyle(.secondary).textSelection(.enabled)
                                         Text("The last partial remains provisional when stopped.")
@@ -450,7 +449,7 @@ struct SpeechTestView: View {
                 }
             }
         } message: {
-            Text("Audio from the selected app, potentially all its tabs, will be sent to OpenRouter and ElevenLabs for up to 60 seconds, including silence. \(rolling.isEnabled ? "Recognized text is also sent for English translation, with up to \(RollingTranslationPolicy.limit) requests. " : "Automatic translation is off. ")Speech and text charges apply; these limits are not a dollar cap. Use public test audio. No microphone or screen images are sent, and no recording is saved by Subtitles.")
+            Text("Audio from the selected app, potentially all its tabs, will be sent to OpenRouter and ElevenLabs until you press Stop, quit, or the connection ends. \(rolling.isEnabled ? "Recognized text is also sent for English translation. " : "Automatic translation is off. ")There is no app time or request-count cutoff. Speech charges continue during silence; text charges also apply. Hiding or holding subtitles does not stop the session. Use public test audio. No microphone or screen images are sent, and no recording is saved by Subtitles.")
         }
     }
 }

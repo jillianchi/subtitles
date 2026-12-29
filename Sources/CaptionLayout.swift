@@ -2,7 +2,7 @@ import Foundation
 import NaturalLanguage
 
 // Display boundaries only. A sentence is not evidence of a speaker change.
-// The original English and Mandarin remain unchanged in the translation state.
+// The original English and source text remain unchanged in the translation state.
 enum CaptionLayout {
     static let maximumCharacters = 220
 

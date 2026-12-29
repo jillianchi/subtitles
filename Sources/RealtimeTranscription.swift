@@ -19,10 +19,10 @@ final class RealtimeTranscription: ObservableObject {
     var onSessionStopped: (@MainActor () -> Void)?
     @Published private(set) var isConnected = false
     @Published private(set) var isConnecting = false
-    @Published private(set) var sessionEndsAt: Date?
+    @Published private(set) var sessionStartedAt: Date?
     @Published private(set) var transcript = TranscriptText()
     @Published private(set) var chunksSent = 0
-    @Published private(set) var status = "Ready for a 60-second Mandarin transcription test."
+    @Published private(set) var status = "Ready to transcribe."
     @Published var speakerLabels = false
     @Published private(set) var firstTextAfterAudioSeconds: Double?
     @Published private(set) var lastTextReceivedAt: Date?
@@ -79,14 +79,12 @@ final class RealtimeTranscription: ObservableObject {
             isConnecting = false
             isConnected = true
             startedAt = ProcessInfo.processInfo.systemUptime
-            sessionEndsAt = Date().addingTimeInterval(60)
+            sessionStartedAt = Date()
             onSessionStarted?()
-            status = "Connected. Waiting for captured browser audio and Mandarin words."
-            deadline = Task { [weak self] in
-                do { try await Task.sleep(for: .seconds(60)) } catch { return }
-                guard let self, self.generation == token else { return }
-                self.stop(message: "60-second test ended. Connection closed; unfinished text remains provisional. The local meter can continue.")
-            }
+            status = "Connected. Waiting for captured browser audio and speech."
+            // The 15-second connection timeout is still enforced above. Once
+            // connected, remain active until explicit stop or service failure.
+            deadline = nil
             receiver = Task { [weak self] in
                 do {
                     while !Task.isCancelled {
@@ -106,7 +104,7 @@ final class RealtimeTranscription: ObservableObject {
                             }
                             try self.transcript.apply(event, receivedAt: ProcessInfo.processInfo.systemUptime - self.startedAt)
                             self.onTranscriptChanged?(self.transcript)
-                            self.status = "Receiving Mandarin text. Provisional words can change as speech continues."
+                            self.status = "Receiving transcript text. Provisional words can change as speech continues."
                         case "eager_end_of_turn", "turn_resumed":
                             break // Informational signals are not additional transcript commits.
                         default:
@@ -198,7 +196,7 @@ final class RealtimeTranscription: ObservableObject {
         urlSession = nil
         isConnected = false
         isConnecting = false
-        sessionEndsAt = nil
+        sessionStartedAt = nil
         status = message
     }
 

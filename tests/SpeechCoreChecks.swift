@@ -158,7 +158,19 @@ struct SpeechCoreChecks {
             precondition(screen.contains(frame))
             precondition(abs(frame.midX - screen.midX) < 0.01)
             precondition(frame.minY < screen.midY)
-            precondition(frame.width <= 840)
+            precondition(abs(frame.width - (screen.width - 32)) < 0.01)
+            precondition(frame.height <= 96)
+        }
+        let shortSize = CGSize(width: 840, height: 76)
+        let regularSize = CGSize(width: 840, height: 96)
+        let tallSize = CGSize(width: 840, height: 180)
+        precondition(SubtitleBarLayout.fontSize(in: shortSize) < SubtitleBarLayout.fontSize(in: regularSize))
+        precondition(SubtitleBarLayout.fontSize(in: regularSize) < SubtitleBarLayout.fontSize(in: tallSize))
+        precondition(SubtitleBarLayout.fontSize(in: CGSize(width: 320, height: 180)) < SubtitleBarLayout.fontSize(in: tallSize))
+        precondition(!SubtitleBarLayout.showsPrevious(in: regularSize))
+        precondition(SubtitleBarLayout.showsPrevious(in: tallSize))
+        for size in [shortSize, regularSize, tallSize, CGSize(width: 5000, height: 300)] {
+            precondition((14...32).contains(SubtitleBarLayout.fontSize(in: size)))
         }
         print("Credential and subtitle-placement checks passed: mocked storage, rejected invalid keys, missing/denied access, and bottom placement across screen sizes. No real Keychain access.")
 
@@ -193,7 +205,7 @@ struct SpeechCoreChecks {
         precondition((request["provider"] as? [String: Bool])?["require_parameters"] == true)
         let messages = request["messages"] as! [[String: String]]
         let source = try JSONSerialization.jsonObject(with: Data(messages[1]["content"]!.utf8)) as! [String: Any]
-        precondition(source["mandarin"] as? String == snapshot.source)
+        precondition(source["text"] as? String == snapshot.source)
         precondition(source["source_status"] as? String == "provisional")
         let success = try TranslationWire.response(Data(#"{"id":"fixture-only","model":"example/model","provider":"example","choices":[{"message":{"content":"We do not need it."},"finish_reason":"stop"}],"usage":{"cost":0.00001,"prompt_tokens":50,"completion_tokens":10,"completion_tokens_details":{"reasoning_tokens":0}}}"#.utf8))
         let english = try success.completedEnglish()
@@ -236,14 +248,34 @@ struct SpeechCoreChecks {
         precondition(idlePolicy.next(at: 11, requestInFlight: false) == afterSilence)
         precondition(idlePolicy.attempts == 2)
 
-        // Repeated explicit retries cannot bypass the per-test attempt cap.
-        for index in 2..<RollingTranslationPolicy.limit {
-            rollingPolicy.allowExplicitRetry()
-            precondition(rollingPolicy.next(at: Double(index), requestInFlight: false) != nil)
+        // Continue past the previous 60-request/60-second cutoffs while still
+        // enforcing changed-input suppression, single-flight and 1s pacing.
+        for index in 2..<3602 {
+            let next = TranslationSnapshot(source: "Speech \(index)", isProvisional: true, turnID: "continuous")
+            rollingPolicy.update(snapshot: next)
+            precondition(rollingPolicy.next(at: Double(index), requestInFlight: true) == nil)
+            precondition(rollingPolicy.next(at: Double(index) - 0.001, requestInFlight: false) == nil)
+            precondition(rollingPolicy.next(at: Double(index), requestInFlight: false) == next)
+            precondition(rollingPolicy.next(at: Double(index) + 1, requestInFlight: false) == nil)
         }
-        rollingPolicy.allowExplicitRetry()
-        precondition(rollingPolicy.next(at: 200, requestInFlight: false) == nil)
-        precondition(rollingPolicy.attempts == RollingTranslationPolicy.limit)
+        precondition(rollingPolicy.attempts == 3602)
+        var continuousTranscript = TranscriptText()
+        var recentHistory = ConversationHistory()
+        for index in 0..<400 {
+            try continuousTranscript.apply(ScribeEvent(message_type: "committed_transcript", text: "Long session \(index)."), receivedAt: Double(index * 10))
+        }
+        recentHistory.update(continuousTranscript)
+        precondition(continuousTranscript.committedSegments == 400 && continuousTranscript.segments.count <= 128)
+        precondition(recentHistory.entries.count <= 256)
+        precondition(recentHistory.entries.last?.turn.source == "Long session 399.")
+        for sample in ["Bonjour, nous ne validons pas le contrat.", "この契約はまだ承認していません。", "We have not approved it."] {
+            let multilingual = TranslationSnapshot(source: sample, isProvisional: false, turnID: "language-check")
+            let body = try JSONSerialization.jsonObject(with: TranslationWire.body(for: multilingual)) as! [String: Any]
+            let messages = body["messages"] as! [[String: String]]
+            let payload = try JSONSerialization.jsonObject(with: Data(messages[1]["content"]!.utf8)) as! [String: Any]
+            precondition(payload["text"] as? String == sample && payload["mandarin"] == nil)
+            precondition(!messages[0]["content"]!.contains("Mandarin"))
+        }
 
         // Simulate a local key failure without reading .env or creating a request.
         let failingTranslator = TextTranslation(keyLoader: { throw SpeechSetupError.invalidKey })
@@ -262,7 +294,7 @@ struct SpeechCoreChecks {
         try checkSpeakerHistory()
         checkCaptionLayout()
         try checkBatchFlow()
-        print("Speech/translation checks passed, including latest-text scheduling during continuous updates, no overlap/repeated input, attempt limits, and failure/disconnect gating. No .env, audio capture or network used.")
+        print("Speech/translation checks passed, including latest-text scheduling during continuous updates, no overlap/repeated input, hour-long synthetic scheduling, bounded history, and failure/disconnect gating. No .env, audio capture or network used.")
     }
 
     static func checkCaptionLayout() {
@@ -318,7 +350,7 @@ struct SpeechCoreChecks {
             let payload = try JSONSerialization.jsonObject(with: Data(messages[1]["content"]!.utf8)) as! [String: Any]
             let segments = payload["segments"] as! [[String: String]]
             precondition(segments.map { $0["id"]! } == items.map(\.id))
-            precondition(segments.map { $0["mandarin"]! } == items.map(\.source))
+            precondition(segments.map { $0["text"]! } == items.map(\.source))
             let answers = Dictionary(uniqueKeysWithValues: items.map { ($0.id, "English for \($0.source)") })
             let content = String(decoding: try JSONSerialization.data(withJSONObject: ["translations": answers]), as: UTF8.self)
             let decoded = try response(content)
@@ -372,6 +404,10 @@ struct SpeechCoreChecks {
         precondition(options.contains(URLQueryItem(name: "model", value: "elevenlabs/scribe-v3-live")))
         precondition(options.contains(URLQueryItem(name: "diarize", value: "true")))
         precondition(!ScribeWire.url(speakerLabels: false).absoluteString.contains("diarize"))
+        for labels in [false, true] {
+            let query = URLComponents(url: ScribeWire.url(speakerLabels: labels), resolvingAgainstBaseURL: false)!.queryItems!
+            precondition(!query.contains(where: { $0.name == "language_code" }))
+        }
 
         var transcript = TranscriptText()
         try transcript.apply(event(#"{"message_type":"committed_transcript","segment_index":0,"text":"你好。可以。"}"#), receivedAt: 2)

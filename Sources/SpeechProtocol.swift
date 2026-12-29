@@ -53,7 +53,6 @@ enum ScribeWire {
         var components = URLComponents(string: "wss://openrouter.ai/api/alpha/realtime")!
         components.queryItems = [
             URLQueryItem(name: "model", value: speakerLabels ? model : baselineModel),
-            URLQueryItem(name: "language_code", value: "zh"),
             URLQueryItem(name: "audio_format", value: "pcm_16000"),
             URLQueryItem(name: "commit_strategy", value: "vad"),
         ]

@@ -27,7 +27,7 @@ struct SubtitlesView: View {
         .sheet(isPresented: $showKey) { APIKeyView() }
         .onAppear { captions.stopAI = { [weak capture] in capture?.disconnectAI() } }
         .onReceive(capture.rolling.$latestCaption) { captions.receive($0) }
-        .onReceive(capture.transcription.$sessionEndsAt) { captions.sessionEndsAt = $0 }
+        .onReceive(capture.transcription.$sessionStartedAt) { captions.sessionStartedAt = $0 }
         .onReceive(capture.transcription.$status) { captions.speechStatus = $0 }
         .onReceive(capture.rolling.$status) { captions.englishStatus = $0 }
         .onReceive(capture.rolling.$isEnabled) { captions.englishEnabled = $0 }
@@ -46,10 +46,21 @@ struct SubtitlesApp: App {
         Window("Subtitles", id: "main") { SubtitlesView() }
             .defaultSize(width: 720, height: 600)
             .windowResizability(.contentMinSize)
+            .commands {
+                CommandGroup(after: .help) {
+                    Button("Diagnostics…") {
+                        NotificationCenter.default.post(name: .subtitlesDiagnostics, object: nil)
+                    }
+                }
+            }
     }
 }
 
 @MainActor
 final class AppLifecycle: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+extension Notification.Name {
+    static let subtitlesDiagnostics = Notification.Name("Subtitles.ShowDiagnostics")
 }

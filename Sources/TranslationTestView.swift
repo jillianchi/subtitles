@@ -25,7 +25,7 @@ struct TranslationTestView: View {
                 }
             }.frame(height: 24)
             FollowingHistoryView(entries: rolling.history.entries,
-                translationActive: rolling.isSourceActive && rolling.isEnabled && rolling.attempts < RollingTranslationPolicy.limit,
+                translationActive: rolling.isSourceActive && rolling.isEnabled,
                 jumpRequest: jumpRequest, onFollowingChanged: { isFollowing = $0 })
                 .frame(minHeight: 120, maxHeight: .infinity)
                 .background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 16))
@@ -45,7 +45,7 @@ struct TranslationTestView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(rolling.status)
             Text(translation.status).textSelection(.enabled)
-            Text("Automatic attempts: \(rolling.attempts)/\(RollingTranslationPolicy.limit) · Reported text cost: \(String(format: "$%.8f", rolling.reportedCost))")
+            Text("Automatic attempts: \(rolling.attempts) · Reported text cost: \(String(format: "$%.8f", rolling.reportedCost))")
                 .monospacedDigit()
             Text("Pieces awaiting current English: \(rolling.history.pendingCount) · Up to 3 pieces per request")
             Text("\(rolling.unreportedAttempts) attempts have no reported cost. Text sum excludes these, speech and manual requests; check Activity.")
@@ -84,7 +84,7 @@ struct TranslationTestView: View {
                 }.disabled(!translation.isRequesting)
             }
             Text("Manual translation sends up to 800 characters and may incur token charges. Turn automatic mode off in settings first. Cancel may still be charged.")
-            Text("Sentence breaks are not speaker changes. Voice labels appear only when experimental metadata is supplied. Labels are estimates, not Zoom names. ~ times are approximate receipt times. A new speech test clears history.")
+            Text("Sentence breaks are not speaker changes. Voice labels appear only when experimental metadata is supplied. Labels are estimates, not Zoom names. ~ times are approximate receipt times. A new session clears history.")
         }
         .font(.caption).foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -120,14 +120,14 @@ struct ConversationHistoryRows: View {
                     if let english = entry.english {
                         CaptionSectionsView(english: english)
                     } else {
-                        Text(translationActive ? "Waiting for English · included in a coming batch" : "English unavailable · automatic translation off, stopped or at limit")
+                        Text(translationActive ? "Waiting for English · included in a coming batch" : "English unavailable · automatic translation off or stopped")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     if let translated = entry.translatedTurn, translated.source != entry.turn.source {
                         Text("English reflects earlier live wording; an update is pending.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    DisclosureGroup("Mandarin source") {
+                    DisclosureGroup("Original text") {
                         Text(entry.translatedTurn?.source ?? entry.turn.source).textSelection(.enabled)
                     }.font(.caption).foregroundStyle(.secondary)
                 }
