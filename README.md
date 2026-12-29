@@ -23,15 +23,21 @@ No dependencies are downloaded. The app stays in this project's `.build`
 directory. If device management blocks launch, retain the error for diagnosis;
 do not disable controls or strip quarantine attributes.
 
+The build script now ad-hoc signs the completed app bundle and verifies its
+signature, binding Info.plist and resources to the app's bundle identifier. This
+needs no signing certificate or Apple developer account. It is a local testing
+signature: macOS can still require capture permission again after code changes.
+
 ## Test on your personal Mac with public audio
 
 1. Open a public YouTube video in Safari, Chrome or another browser. Keep the
    browser open, the video playing and its player/tab unmuted.
-2. In **Real audio test**, click **Load / refresh apps**. macOS may ask for
-   capture access. Grant it to Conversation Companion on this test Mac. The
-   setting is under **System Settings → Privacy & Security → Screen & System
-   Audio Recording** (wording varies by macOS). Quit and reopen if macOS requests
-   it, then load apps again.
+2. In **Real audio test**, click **Load / refresh apps**. If capture permission
+   is missing, click the separate **Grant capture access…** button. The app
+   requests it at most once per launch; Load apps does not repeatedly request
+   it when the permission check fails. The setting is under **System Settings →
+   Privacy & Security → Screen & System Audio Recording** (wording varies by
+   macOS). Quit/reopen if requested, then load apps again.
 3. Select the browser, then click **Start audio meter**. The buffer count should
    increase and the level should vary while sound plays.
 4. Pause the video. The level should drop; resume it and the level should rise.
@@ -54,7 +60,7 @@ has a -60 dB floor. A moving meter proves an audio signal reaches our app; it
 does not prove that words can be recognized or translated accurately.
 
 - **Cannot list apps / permission error:** check the permission above and reopen
-  the app if needed. Building a new unsigned version may require permission again.
+  the app if needed. A new ad-hoc-signed build may require permission again.
 - **Browser missing:** make sure the browser is running on this same Mac, not
   the other computer, then refresh the list. The list includes named apps macOS
   exposes for capture, without requiring a currently visible window.
@@ -64,6 +70,26 @@ does not prove that words can be recognized or translated accurately.
   playback. Silence and protected content can produce no useful signal.
 - **Unsupported sample format:** report the message; the meter currently expects
   the 32-bit floating-point PCM supplied by ScreenCaptureKit.
+
+### Repeated permission prompts after rebuilding
+
+Quit Conversation Companion with Cmd-Q before building. A Settings entry with
+the same app name can refer to a previous build; the name alone does not prove
+the currently running executable is approved. The earlier build script left a
+linker-only signature with Info.plist unbound, which is now corrected. This is
+a possible contributor, not a confirmed diagnosis of every repeated prompt.
+
+On the personal test Mac, remove the old Conversation Companion entry from
+Screen & System Audio Recording using the minus control if available (or toggle
+its grant off/on), then grant the rebuilt app through **Grant capture access…**.
+Quit/reopen once if macOS requests it. Reopen the same build for the retry;
+rebuilding again can invalidate another grant. Keep browser windows open on this
+Mac and load apps again. Do not reset permissions for unrelated apps.
+
+Version 0.3.1 is shown at the bottom of the real-audio tab. If there is still
+a prompt or empty list, report the exact pop-up/buttons and the status message
+including any error code. Do not assume it is an API or key problem: app listing
+happens before a transcription connection is opened.
 
 ## Test live Mandarin transcription
 

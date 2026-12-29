@@ -1,6 +1,7 @@
 import AppKit
 import AudioToolbox
 import CoreMedia
+import CoreGraphics
 import ScreenCaptureKit
 import SwiftUI
 
@@ -96,12 +97,40 @@ final class AudioCapture: ObservableObject {
     @Published private(set) var status = "Load apps when you are ready to allow capture access."
     @Published private(set) var decibels = -60.0
     @Published private(set) var buffers = 0
+    @Published private(set) var needsCapturePermission = false
+    @Published private(set) var requestedPermissionThisLaunch = false
     private var stream: SCStream?
     private var output: AudioMeterOutput?
     private var session = UUID()
 
+    private func hasCapturePermission() -> Bool {
+        let allowed = CGPreflightScreenCaptureAccess()
+        needsCapturePermission = !allowed
+        if !allowed {
+            applications = []
+            selectedPID = 0
+            status = "macOS has not granted capture access to this running build. Use Grant capture access, then quit/reopen if requested. If Settings already shows access, quit this app and remove/re-add its entry for this build in Screen & System Audio Recording."
+        }
+        return allowed
+    }
+
+    func requestCapturePermission() {
+        guard !isBusy, !isCapturing, !requestedPermissionThisLaunch else { return }
+        requestedPermissionThisLaunch = true
+        needsCapturePermission = !CGRequestScreenCaptureAccess()
+        status = needsCapturePermission
+            ? "Permission requested once. Check System Settings → Privacy & Security → Screen & System Audio Recording, then quit/reopen this app. Load apps will not keep requesting permission."
+            : "Capture permission granted. Click Load / refresh apps."
+    }
+
+    func openCaptureSettings() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     func loadApplications() async {
         guard !isBusy, !isCapturing else { return }
+        guard hasCapturePermission() else { return }
         isBusy = true
         defer { isBusy = false }
         do {
@@ -118,12 +147,17 @@ final class AudioCapture: ObservableObject {
                 ? "macOS returned no named capture apps. Open a browser on this Mac, check capture permission, then refresh."
                 : "Found \(applications.count) apps. Select the browser playing public audio on this Mac. If it is missing, open it here and refresh."
         } catch {
-            status = "Cannot list apps: \(error.localizedDescription). Check System Settings → Privacy & Security → Screen & System Audio Recording; the name varies by macOS version. You may need to quit and reopen this app."
+            applications = []
+            selectedPID = 0
+            let detail = error as NSError
+            status = "Cannot list apps (code \(detail.code)): \(error.localizedDescription). Check capture permission, then quit/reopen this build."
+            needsCapturePermission = !CGPreflightScreenCaptureAccess()
         }
     }
 
     func start(transcribe: Bool = false) async {
         guard !isBusy, !isCapturing, selectedPID != 0 else { return }
+        guard hasCapturePermission() else { return }
         isBusy = true
         defer { isBusy = false }
         buffers = 0
@@ -249,6 +283,13 @@ struct AudioCaptureView: View {
                     }
                     .disabled(capture.isBusy || capture.isCapturing)
                 }
+                if capture.needsCapturePermission {
+                    HStack {
+                        Button("Grant capture access…") { capture.requestCapturePermission() }
+                            .disabled(capture.requestedPermissionThisLaunch)
+                        Button("Open capture settings") { capture.openCaptureSettings() }
+                    }
+                }
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
                         Text(capture.isCapturing ? "LISTENING TO SELECTED APP" : "NOT CAPTURING")
@@ -275,6 +316,8 @@ struct AudioCaptureView: View {
                 SpeechTestView(capture: capture, transcription: capture.transcription)
                 Text("Capture covers the selected app, potentially all tabs/windows. No microphone, screen image output or recording to disk. The meter stays local; Start transcription sends audio to OpenRouter and ElevenLabs.")
                     .font(.caption).foregroundStyle(.secondary)
+                Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")")
+                    .font(.caption2).foregroundStyle(.secondary)
             }
             .padding(28)
         }

@@ -20,5 +20,11 @@ xcrun swiftc \
   -o "$app_dir/Contents/MacOS/ConversationCompanion"
 
 cp "$translator_dir/Info.plist" "$app_dir/Contents/Info.plist"
+# Sign the finished bundle, including Info.plist/resources, rather than leaving
+# only swiftc's linker signature on its executable. Ad-hoc signing needs no key
+# or developer account; it does NOT guarantee stable TCC grants across rebuilds.
+/usr/bin/codesign --force --sign - \
+  --identifier local.learning.conversation-companion "$app_dir"
+/usr/bin/codesign --verify --strict "$app_dir"
 printf 'Built: %s\n' "$app_dir"
 printf 'Open with: open "%s"\n' "$app_dir"
