@@ -13,24 +13,30 @@ clearly distinguished from stabilized text.
 
 ## Current implementation
 
-The user built and opened the text simulation on the personal test Mac.
-The user verified selected-application audio and live Mandarin transcription,
-with a slight unmeasured lag. It uses OpenRouter's realtime alpha and Scribe v2
-Realtime, with a 60-second speech test cap. The user reported the manual English
-button in version 0.4 did not flow; version 0.5 connects it to incoming speech
-using the earlier Nemotron model as a baseline. It keeps the latest pending
-snapshot, starts at most one request every two seconds, permits one in flight
-and caps auto attempts at 30 per speech test. Reported cost and missing-cost
-counts are shown. Previous English stays visible with its source while updating;
-Mandarin details are collapsed so English is primary. The meter alone stays local;
-transcription and translation have explicit actions/data/cost notices. There is no
-microphone input, screen image output or recording to disk. The separate text
-tab remains an authored simulation, unrelated to the real audio.
+The user verified selected-application audio, live Mandarin transcription and
+automatic English in v0.5 on the personal Mac mini. Version 0.6 adds experimental
+Scribe v3 Live speaker labels and timestamped, scrollable conversation history.
+V2 remains an explicit baseline option. The speech test lasts 60 seconds; English
+uses the existing Nemotron baseline, reasoning off, one request at a time, at
+least two seconds between starts and at most 30 automatic attempts per test.
 
-Source is built on the development machine without starting capture there.
-New API behavior must be checked on the personal test Mac. Code compiles and
-offline checks pass, but no real transcription/translation call has run on the
-development Mac. Live English quality and end-to-end latency are unmeasured.
+Committed rows get translation priority over the newest live draft. Delayed
+speaker events enrich commits; speaker merges correct earlier labels. Missing
+metadata is Unknown, never a speaker guessed by the translation model. Draft
+English remains tied to its actual source/voice estimate while being revised.
+History is bounded in memory and clears for each new test; no recording or
+transcript is saved to disk. Follow latest can be disabled to read older turns.
+
+Upstream v3 documents diarization; OpenRouter lists v3/native Scribe forwarding,
+but its generic endpoint capability flag says supports_diarization=false. Treat
+compatibility as unverified until a live mini test. No automatic model fallback
+or retry hides a failure. Public v3 pricing metadata reports $0.22/session-hour;
+actual charges and option support require checking on the test Mac.
+
+Source is built on the development machine without capture, model calls or key
+access. Offline tests use synthetic events. No live speaker detection has run
+here. Accuracy and end-to-end delay remain unmeasured. The separate text tab is
+an authored simulation unrelated to captured audio.
 
 ## Learn one step at a time
 
@@ -69,16 +75,14 @@ session without sharing secrets or private meeting content.
 
 ## Next technical steps
 
-1. Test automatic English on the personal mini with continuous public Mandarin
-   speech. Check updates without pauses/clicks, source/result lag, cost counters
-   and that disconnect stops attempts.
-2. Evaluate both recognition and translation failures using known references,
-   especially negations, numbers, technical vocabulary and incomplete speech.
-3. Improve rolling translation after examining the result: measure latency,
-   evaluate revisions/negations and compare models against labelled references.
-4. Measure phrase-to-caption delay, revisions,
-   negations, technical vocabulary and continuity without speaker pauses.
-5. Add a small repeatable quality evaluation with bilingual review.
+1. On the personal mini, test v0.6 with public two-speaker Mandarin for 20–30s.
+   Confirm admission, distinct labels, scrollback and source/result pairing.
+2. Check unknown/revised labels, speech and text charges, and disconnect stopping
+   requests. If v3 rejects the option, retain the safe status and test explicit v2.
+3. Evaluate recognition, speaker attribution and English separately against
+   bilingual references, especially overlap, negations, numbers and technical terms.
+4. Measure voice-to-English delay and decide whether per-row context or another
+   model/provider improves quality enough to justify added cost/latency.
 
 Use model services and device permissions appropriate to the environment.
 Real customer/internal meetings require their own authorization and data handling.

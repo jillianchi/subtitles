@@ -8,6 +8,7 @@ final class RollingTranslation: ObservableObject {
     @Published private(set) var attempts = 0
     @Published private(set) var reportedCost = 0.0
     @Published private(set) var unreportedAttempts = 0
+    @Published private(set) var history = ConversationHistory()
     @Published private(set) var status = "Automatic English is enabled for the next speech test; no requests until you start it."
     private let translator: TextTranslation
     private var policy = RollingTranslationPolicy()
@@ -23,6 +24,7 @@ final class RollingTranslation: ObservableObject {
         attempts = 0
         reportedCost = 0
         unreportedAttempts = 0
+        history = ConversationHistory()
         isSourceActive = true
         status = isEnabled ? "Waiting for Mandarin words; English will update automatically." : "Automatic English is off. Manual translation remains available."
         startTimer()
@@ -30,7 +32,8 @@ final class RollingTranslation: ObservableObject {
 
     func update(_ transcript: TranscriptText) {
         guard isSourceActive else { return }
-        policy.update(transcript)
+        history.update(transcript)
+        policy.update(snapshot: history.nextSnapshot)
         pump()
     }
 
@@ -94,8 +97,9 @@ final class RollingTranslation: ObservableObject {
         }
         attempts = policy.attempts
         ownsRequest = true
+        let requestedTurn = history.entries.first(where: { $0.id == source.turnID })?.turn
         let token = generation
-        status = "Translating the newest available text. Previous English stays visible until the update arrives."
+        status = "Translating a conversation row. Committed speech has priority; previous live English stays visible while updating."
         translator.translate(source, retainingPrevious: true) { [weak self] succeeded, response in
             guard let self, self.generation == token else { return }
             self.ownsRequest = false
@@ -105,7 +109,9 @@ final class RollingTranslation: ObservableObject {
                 self.unreportedAttempts += 1
             }
             if succeeded {
-                self.status = "English updates as new Mandarin arrives, at most once every two seconds plus model/network delay."
+                self.history.accept(self.translator.english, for: source, requestedTurn: requestedTurn)
+                self.policy.update(snapshot: self.history.nextSnapshot)
+                self.status = "Translating conversation rows, with committed speech first. Live words and speaker labels can change."
             } else {
                 // Do not repeatedly spend against an auth, rate-limit or model failure.
                 self.isEnabled = false

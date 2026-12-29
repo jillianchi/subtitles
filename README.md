@@ -1,15 +1,16 @@
 # Conversation Companion — live transcription lesson
 
-The app now has a **real audio test** and a separate **text simulation** tab.
-The real tab offers a local audio meter and a separate, explicit **60-second
-Mandarin transcription test** using OpenRouter and ElevenLabs Scribe v2 Realtime.
-It now has **automatic English updates during speech**, plus optional manual
-snapshot controls. The text simulation still uses authored
-captions on a timer, unrelated to captured audio. The user verified real browser
-capture and live transcription on the personal mini, with a slight unmeasured
-lag. The user reported that English required clicks in version 0.4; version 0.5
-connects it automatically. Scheduling and API code passed offline checks; live
-automatic English quality, cadence and cost still need testing on the mini.
+The app has a **real audio test** and a separate **text simulation** tab.
+Version **0.6** adds timestamped conversation history, automatic English per row
+and **experimental speaker labels** using ElevenLabs Scribe v3 Live through
+OpenRouter. Uncheck speaker labels to use the earlier v2 baseline. The speech
+test still ends after 60 seconds. The local meter alone sends no audio.
+
+The user verified browser capture, live Mandarin transcription and automatic
+English in v0.5 on the personal Mac mini. Speaker labels in v0.6 still need a live
+test; compilation and synthetic checks do not establish provider compatibility,
+Mandarin speaker accuracy, cost or delay. The text tab remains authored captions
+on a timer, unrelated to captured audio.
 
 ## Build and open
 
@@ -89,7 +90,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.5) is shown at the bottom of the real-audio tab. If there is still
+The current version (0.6) is shown at the bottom of the real-audio tab. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.
@@ -126,11 +127,19 @@ OpenRouter/ElevenLabs settings, not by this local no-recording behavior.
 
 ### Model, protocol and cost
 
-The first candidate is `elevenlabs/scribe-v2-realtime`, a dedicated transcription
-model present in the user's 28-model realtime catalog. It is a test baseline,
-not a claim that it is best. Scribe v3 Live is a newer available option; model
-comparison comes after a working baseline. This integration uses Scribe's native
-WebSocket events through OpenRouter, not chat-completion events.
+The speaker test uses `elevenlabs/scribe-v3-live`, present in the user's earlier
+realtime catalog. Upstream documents `diarize=true` for v3 only; partial words can
+have unknown/revisable speaker IDs. A later `diarized_transcript` adds final word
+labels to a commit, correlated by `segment_index`. `speakers_merged` corrects
+earlier speaker IDs. The app handles these updates without duplicating commits
+or clearing a newer partial.
+
+**Compatibility is experimental:** OpenRouter documents native Scribe query
+parameters and event relay, but its public v3 endpoint metadata currently says
+`supports_diarization: false`. Upstream support alone doesn't prove OpenRouter
+will admit the option. The test must establish that. A rejection stops the
+session; there is no automatic retry or fallback. Stop capture, uncheck
+**Speaker labels**, then explicitly start the v2 baseline if needed.
 
 ScreenCaptureKit supplies 16 kHz mono Float32 samples in this mode. The app
 converts them to signed 16-bit little-endian PCM and sends 100ms chunks. It
@@ -174,20 +183,44 @@ References checked for this lesson:
 
 ## Automatic English during speech
 
-In version 0.5, keep **Automatic English during speech** checked, select the
+In version 0.6, keep **Automatic English during speech** checked, select the
 browser and click **Start transcription…**. The start notice covers both audio
-upload and repeated text-model requests. Play public Mandarin speech continuously
-for 15–20 seconds. English should update without manual clicks or speaker pauses.
-Actual cadence still needs testing on the mini; it includes model/network delay.
+upload and repeated text-model requests. Test a public Mandarin conversation
+with two distinct voices for 20–30 seconds.
 
-The scheduler keeps only the newest pending snapshot, starts attempts at least
-two seconds apart, permits one request in flight and caps automatic attempts at
-30 per speech test. It throttles rather than resetting a trailing debounce on
-every new word, so uninterrupted speech does not postpone all requests. Unchanged
-text is not repeatedly sent. If a request is slow, the next one uses the newest
-text rather than a backlog. Previous English remains visible with its exact
-source while updating, and the UI flags newer Mandarin. Draft English can be
-revised; responses are still complete text requests, not word-by-word streaming.
+## Speaker-labelled conversation history
+
+Each row shows a timestamp, **Speaker 1 / Speaker 2 / Unknown speaker**, English
+and expandable Mandarin source. Labels are voice estimates, not participant
+names. There is no name inference or connection to Zoom's participant list.
+Overlapping/similar voices can be mislabelled; provisional labels and even
+previous IDs can change. Provider commits alone are not speaker changes, and a
+single commit may contain several voices. Missing word metadata stays Unknown.
+If word metadata doesn't reconstruct the complete source, preserve the full
+source as Unknown rather than making an attribution.
+
+Audio word timestamps are relative to the session; **~** means approximate
+receipt time when audio timing isn't available. Long rows are split into at
+most 800-character pieces without silently dropping their beginning. Earlier
+entries are retained in memory for the test (bounded to 128 source segments /
+20,000 source characters and 256 displayed rows), not saved to disk. Starting
+a new speech test clears history. **Follow latest** scrolls to incoming rows;
+uncheck it to read earlier speech without being pulled back to the bottom.
+
+The scheduler translates untranslated committed rows first, then the newest
+live draft, at most one request in flight with starts at least two seconds
+apart and at most 30 automatic attempts per test. This preserves conversation
+history but can delay live English if committed rows accumulate. Changed drafts
+are coalesced, not queued individually. Speaker-only corrections retain English
+when its source is unchanged; changed text or speaker boundaries can require
+another translation. The model translates a single row, without previous-turn
+context; speaker attribution comes exclusively from the audio service.
+
+Previous live English stays visible with its original source and attribution
+while an update is pending. A late result for a previous live turn cannot attach
+to the next speaker's live row. Translations still return as whole responses,
+not word-by-word streaming. On disconnect, untranslated rows stay marked as
+unavailable rather than silently completing more paid requests.
 
 Automatic mode is enabled by default but sends nothing until an explicit speech
 test starts. The 60s speech cap, disconnect, Stop capture, speech connection
@@ -217,7 +250,7 @@ This lesson connects the text output of speech recognition to a text model:
 Browser audio → Scribe → Mandarin transcript → manual snapshot → English
 ```
 
-To isolate one manual request in version 0.5:
+To isolate one manual request in version 0.6:
 
 1. Start transcription and play 10–15 seconds of public Mandarin speech.
 2. Click **Disconnect AI** to stop the time-based speech connection. Its text
@@ -264,8 +297,8 @@ cost is shown as unreported rather than zero. HTTP/network failures do not
 expose raw bodies, headers or keys. A cancelled/failed request may still cost
 money. Displayed time measures this text request, not speech-to-English delay.
 Glossary/context memory, model comparison and end-to-end latency measurements
-remain later lessons. Automatic translation currently retranslates up to the
-latest 800 characters, without long-term meeting memory.
+remain later lessons. Automatic translation currently translates
+a single conversation row of at most 800 characters, without previous-turn context or long-term meeting memory.
 
 ## Prepare an OpenRouter key
 
@@ -323,6 +356,8 @@ bash test_speech_core.sh
 - `Sources/SpeechProtocol.swift`: local config parsing, PCM16 encoding, Scribe
   event shapes and transcript revisions. Offline checks use fictional keys and
   synthetic samples; no real `.env` or network access is needed.
+- `Sources/ConversationHistory.swift`: speaker turns, source/result alignment,
+  timestamps, revision handling and bounded in-memory history.
 - `Sources/RealtimeTranscription.swift`: authenticated WebSocket, bounded upload
   queue, incoming text, connection timeout, cancellation and test duration cap.
 - `Sources/TranslationProtocol.swift`: bounded source snapshots, translation
@@ -330,14 +365,14 @@ bash test_speech_core.sh
 - `Sources/TextTranslation.swift` and `Sources/TranslationTestView.swift`: one
   cancellable request at a time, source/result pairing and reported usage.
 - `Sources/RollingTranslationPolicy.swift` and `Sources/RollingTranslation.swift`:
-  latest-text coalescing, throttling, attempt cap, cost counters and lifecycle.
+  pending-row selection, throttling, attempt cap, cost counters and lifecycle.
   Deterministic checks use synthetic continuous updates, with no inference.
 - `Sources/TranslationDemo.swift`: the original authored text simulation and the
   app's two-tab window. Its 1.2-second pacing is artificial, not translation latency.
 - `build.sh`: compiles Swift and bundles the app using Apple's installed tools.
 
-The next milestone is to test rolling English on the personal mini, then
-measure accuracy and delay. Neither has been measured
+The next milestone is to test v3 speaker compatibility and history on the
+personal mini, then measure speaker accuracy and translation delay. Neither has been measured
 by the offline tests. See `DEVELOPMENT.md` for the goal and two-Mac
 workflow. Real meeting use requires appropriate authorization and data handling;
 outgoing replies remain a future, user-reviewed feature.

@@ -4,6 +4,14 @@ struct TranslationSnapshot: Sendable, Equatable {
     let source: String
     let isProvisional: Bool
     let wasClipped: Bool
+    var turnID: String? = nil
+
+    init(source: String, isProvisional: Bool, turnID: String) {
+        self.source = String(source.prefix(800))
+        self.isProvisional = isProvisional
+        wasClipped = source.count > 800
+        self.turnID = turnID
+    }
 
     init(transcript: TranscriptText) {
         let combined = [transcript.committed, transcript.partial]

@@ -13,6 +13,8 @@ struct RollingTranslationPolicy {
         latest = TranslationSnapshot(transcript: transcript)
     }
 
+    mutating func update(snapshot: TranslationSnapshot?) { latest = snapshot }
+
     mutating func next(at time: TimeInterval, requestInFlight: Bool) -> TranslationSnapshot? {
         guard !requestInFlight, attempts < Self.limit,
               let latest, !latest.source.isEmpty, latest != lastRequested,

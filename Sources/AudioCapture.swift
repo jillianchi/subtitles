@@ -360,7 +360,12 @@ struct SpeechTestView: View {
             Divider()
             Text("LIVE MANDARIN TRANSCRIPTION · 60-SECOND TEST")
                 .font(.caption.weight(.semibold))
-            Text("Scribe v2 Realtime via OpenRouter · Mandarin (zh)")
+            Text("\(transcription.speakerLabels ? "Scribe v3 Live · experimental speaker labels" : "Scribe v2 Realtime · no speaker labels") via OpenRouter · Mandarin (zh)")
+                .font(.caption).foregroundStyle(.secondary)
+            Toggle("Speaker labels · experimental Scribe v3", isOn: $transcription.speakerLabels)
+                .toggleStyle(.checkbox)
+                .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
+            Text("V3 speaker support through OpenRouter still needs live verification. If rejected, stop capture, uncheck this option and test the v2 baseline; there is no automatic model fallback.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button("Start transcription…") { confirmUpload = true }
@@ -396,13 +401,15 @@ struct SpeechTestView: View {
                 .frame(height: 140)
                 Text("Audio chunks sent: \(transcription.chunksSent) · Partial changes: \(transcription.transcript.partialUpdates) · Committed segments: \(transcription.transcript.committedSegments)")
                     .font(.caption).monospacedDigit()
+                Text("Commits with speaker metadata received: \(transcription.transcript.segments.filter(\.isDiarized).count)")
+                    .font(.caption).monospacedDigit()
             }
         }
         .alert("Send public browser audio?", isPresented: $confirmUpload) {
             Button("Cancel", role: .cancel) {}
             Button("Send audio & start") { Task { await capture.start(transcribe: true) } }
         } message: {
-            Text("This sends live audio from the selected app (potentially all tabs) to OpenRouter and ElevenLabs. Speech charges apply by connection time, including silence; the test ends after 60 seconds. \(rolling.isEnabled ? "Automatic English is ON: changed text is also sent to a text-model provider, at most once every two seconds and up to 30 attempts. Text-token charges also apply." : "Automatic English is OFF; manual translation remains available.") Use public test audio. Nothing is recorded to disk by this app.")
+            Text("This sends live audio from the selected app (potentially all tabs) to OpenRouter and ElevenLabs using \(transcription.speakerLabels ? "Scribe v3 Live with experimental speaker labels" : "Scribe v2 Realtime without speaker labels"). Public metadata lists $0.22/session-hour for v3; check current rates and Activity. Speech charges apply by connection time, including silence; the test ends after 60 seconds. \(rolling.isEnabled ? "Automatic English is ON: each conversation row is also sent to a text-model provider, at most once every two seconds and up to 30 attempts. Draft revisions and changed speaker boundaries can cause additional translations. Text-token charges also apply." : "Automatic English is OFF; manual translation remains available.") Use public test audio. Nothing is recorded to disk by this app.")
         }
     }
 }

@@ -22,6 +22,8 @@ final class RealtimeTranscription: ObservableObject {
     @Published private(set) var transcript = TranscriptText()
     @Published private(set) var chunksSent = 0
     @Published private(set) var status = "Ready for a 60-second Mandarin transcription test."
+    @Published var speakerLabels = true
+    private var startedAt = 0.0
     private var socket: URLSessionWebSocketTask?
     private var urlSession: URLSession?
     private var receiver: Task<Void, Never>?
@@ -38,7 +40,7 @@ final class RealtimeTranscription: ObservableObject {
         isConnecting = true
         status = "Connecting to Scribe through OpenRouter…"
         let token = generation
-        var request = URLRequest(url: ScribeWire.url)
+        var request = URLRequest(url: ScribeWire.url(speakerLabels: speakerLabels))
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
@@ -64,6 +66,7 @@ final class RealtimeTranscription: ObservableObject {
             deadline?.cancel()
             isConnecting = false
             isConnected = true
+            startedAt = ProcessInfo.processInfo.systemUptime
             onSessionStarted?()
             status = "Connected. Waiting for captured browser audio and Mandarin words."
             deadline = Task { [weak self] in
@@ -77,10 +80,12 @@ final class RealtimeTranscription: ObservableObject {
                         let event = try await Self.receiveMessage(connection)
                         guard let self, self.generation == token else { return }
                         switch event.type {
-                        case "partial_transcript", "committed_transcript", "committed_transcript_with_timestamps":
-                            try self.transcript.apply(type: event.type, text: event.text)
+                        case "partial_transcript", "committed_transcript", "committed_transcript_with_timestamps", "diarized_transcript", "speakers_merged":
+                            try self.transcript.apply(event, receivedAt: ProcessInfo.processInfo.systemUptime - self.startedAt)
                             self.onTranscriptChanged?(self.transcript)
                             self.status = "Receiving Mandarin text. Provisional words can change as speech continues."
+                        case "eager_end_of_turn", "turn_resumed":
+                            break // Informational signals are not additional transcript commits.
                         default:
                             throw SpeechSetupError.service(ScribeWire.safeFailure(event.type))
                         }
@@ -98,7 +103,7 @@ final class RealtimeTranscription: ObservableObject {
         }
     }
 
-    private static func receiveMessage(_ connection: URLSessionWebSocketTask) async throws -> (type: String, text: String?) {
+    private static func receiveMessage(_ connection: URLSessionWebSocketTask) async throws -> ScribeEvent {
         let message = try await connection.receive()
         let data: Data
         switch message {

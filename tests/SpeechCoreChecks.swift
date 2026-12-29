@@ -112,6 +112,100 @@ struct SpeechCoreChecks {
         automatic.setEnabled(true)
         automatic.update(speech)
         precondition(automatic.attempts == 1 && !automatic.isSourceActive)
+        try checkSpeakerHistory()
         print("Speech/translation checks passed, including latest-text scheduling during continuous updates, no overlap/repeated input, attempt limits, and failure/disconnect gating. No .env, audio capture or network used.")
+    }
+
+    static func checkSpeakerHistory() throws {
+        func event(_ json: String) throws -> ScribeEvent { try ScribeWire.event(Data(json.utf8)) }
+        let options = URLComponents(url: ScribeWire.url, resolvingAgainstBaseURL: false)!.queryItems!
+        precondition(options.contains(URLQueryItem(name: "model", value: "elevenlabs/scribe-v3-live")))
+        precondition(options.contains(URLQueryItem(name: "diarize", value: "true")))
+        precondition(!ScribeWire.url(speakerLabels: false).absoluteString.contains("diarize"))
+
+        var transcript = TranscriptText()
+        try transcript.apply(event(#"{"message_type":"committed_transcript","segment_index":0,"text":"你好。可以。"}"#), receivedAt: 2)
+        try transcript.apply(event(#"{"message_type":"partial_transcript","text":"下一句"}"#), receivedAt: 3)
+        var history = ConversationHistory()
+        history.update(transcript)
+        precondition(history.entries.count == 2 && history.entries[0].turn.speaker == nil)
+        precondition(history.entries[0].turn.timeLabel == "~00:02")
+        // Delayed labels enrich the commit, without clearing the next speaker's partial.
+        let labelled = try event(#"{"message_type":"diarized_transcript","segment_index":0,"text":"你好。可以。","words":[{"text":"你好。","start":0.5,"speaker_id":"speaker_0"},{"text":"可以。","start":1.5,"speaker_id":"speaker_1"}]}"#)
+        try transcript.apply(labelled, receivedAt: 4)
+        try transcript.apply(labelled, receivedAt: 4.1) // duplicate delivery
+        history.update(transcript)
+        precondition(transcript.committedSegments == 1 && transcript.partial == "下一句")
+        precondition(history.entries.count == 3)
+        precondition(history.entries[0].turn.speakerLabel == "Speaker 1")
+        precondition(history.entries[1].turn.speakerLabel == "Speaker 2")
+        precondition(history.entries[0].turn.timeLabel == "00:00")
+        precondition(history.nextSnapshot?.source == "你好。") // history before live
+        let first = history.nextSnapshot!
+        history.accept("Hello.", for: first)
+        precondition(history.entries[0].english == "Hello.")
+        precondition(history.nextSnapshot?.source == "可以。")
+        // A correction to speaker metadata must not discard a valid translation.
+        try transcript.apply(event(#"{"message_type":"speakers_merged","from_speaker_id":"speaker_0","to_speaker_id":"speaker_2"}"#), receivedAt: 5)
+        history.update(transcript)
+        precondition(history.entries[0].turn.speakerLabel == "Speaker 3" && history.entries[0].english == "Hello.")
+        try transcript.apply(event(#"{"message_type":"speakers_merged","from_speaker_id":"speaker_2","to_speaker_id":"speaker_3"}"#), receivedAt: 5)
+        history.update(transcript)
+        precondition(history.entries[0].turn.speakerLabel == "Speaker 4")
+        // Changed source invalidates the old English, and a late result cannot attach.
+        try transcript.apply(event(#"{"message_type":"diarized_transcript","segment_index":0,"text":"再见。可以。","words":[{"text":"再见。","speaker_id":"speaker_3"},{"text":"可以。","speaker_id":"speaker_1"}]}"#), receivedAt: 6)
+        history.update(transcript)
+        history.accept("Hello.", for: first)
+        precondition(history.entries[0].english == nil)
+        // A word list that doesn't cover the text cannot safely attribute it.
+        try transcript.apply(event(#"{"message_type":"diarized_transcript","segment_index":0,"text":"完整内容","words":[{"text":"不完整","speaker_id":"speaker_0"}]}"#), receivedAt: 7)
+        history.update(transcript)
+        precondition(history.entries[0].turn.source == "完整内容" && history.entries[0].turn.speaker == nil)
+
+        var live = TranscriptText()
+        try live.apply(type: "partial_transcript", text: "我们")
+        var liveHistory = ConversationHistory()
+        liveHistory.update(live)
+        let draft = liveHistory.entries[0].turn
+        try live.apply(type: "partial_transcript", text: "我们不需要")
+        liveHistory.update(live)
+        liveHistory.accept("We", for: draft.snapshot, requestedTurn: draft)
+        precondition(liveHistory.entries[0].english == "We")
+        precondition(liveHistory.entries[0].translatedTurn?.source == "我们")
+        precondition(liveHistory.nextSnapshot?.source == "我们不需要")
+        try live.apply(type: "committed_transcript", text: "我们不需要。")
+        try live.apply(type: "partial_transcript", text: "另一个人")
+        liveHistory.update(live)
+        liveHistory.accept("We", for: draft.snapshot, requestedTurn: draft)
+        precondition(liveHistory.entries.allSatisfy { $0.english == nil }) // no cross-turn result
+
+        // Some commit envelopes omit the segment index: exact text plus commit
+        // order links the later labelled event to the existing row.
+        var unindexed = TranscriptText()
+        try unindexed.apply(type: "committed_transcript", text: "你好。可以。")
+        try unindexed.apply(labelled, receivedAt: 1)
+        precondition(unindexed.segments.count == 1 && unindexed.committedSegments == 1)
+        var long = TranscriptText()
+        try long.apply(type: "committed_transcript", text: String(repeating: "字", count: 1700))
+        var longHistory = ConversationHistory()
+        longHistory.update(long)
+        precondition(longHistory.entries.count == 3)
+        precondition(longHistory.entries.map(\.turn.source).joined().count == 1700)
+        precondition(longHistory.entries.allSatisfy { $0.turn.snapshot.source.count <= 800 && !$0.turn.snapshot.wasClipped })
+        // Provider commits aren't speaker changes: adjacent segments may have
+        // the same voice. Labels are session-local, and unknown remains unknown.
+        var unknown = TranscriptText()
+        try unknown.apply(event(#"{"message_type":"partial_transcript","text":"不知道","words":[{"text":"不知道","speaker_id":null}]}"#), receivedAt: 0)
+        var unknownHistory = ConversationHistory()
+        unknownHistory.update(unknown)
+        precondition(unknownHistory.entries[0].turn.speakerLabel == "Unknown speaker")
+        for index in 0..<140 {
+            try unknown.apply(ScribeEvent(message_type: "committed_transcript", text: "片段\(index)", segment_index: index), receivedAt: Double(index))
+        }
+        unknownHistory.update(unknown)
+        precondition(unknown.segments.count == 128 && unknownHistory.entries.count == 128)
+        precondition(Set(unknownHistory.entries.map(\.id)).count == 128)
+        precondition(ConversationHistory().entries.isEmpty) // new test clears history
+        print("Speaker history checks passed: split turns, delayed/duplicate events, speaker merges, source/result alignment, live revisions, unknown labels and bounded requests. Synthetic fixtures only.")
     }
 }

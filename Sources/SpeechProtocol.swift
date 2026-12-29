@@ -49,18 +49,22 @@ enum LocalSpeechConfiguration {
 }
 
 enum ScribeWire {
-    static let model = "elevenlabs/scribe-v2-realtime"
+    static let model = "elevenlabs/scribe-v3-live"
+    static let baselineModel = "elevenlabs/scribe-v2-realtime"
     static let sampleRate = 16_000
     static let chunkBytes = 3_200 // 100ms of mono 16-bit PCM.
 
-    static var url: URL {
+    static var url: URL { url(speakerLabels: true) }
+
+    static func url(speakerLabels: Bool) -> URL {
         var components = URLComponents(string: "wss://openrouter.ai/api/alpha/realtime")!
         components.queryItems = [
-            URLQueryItem(name: "model", value: model),
+            URLQueryItem(name: "model", value: speakerLabels ? model : baselineModel),
             URLQueryItem(name: "language_code", value: "zh"),
             URLQueryItem(name: "audio_format", value: "pcm_16000"),
             URLQueryItem(name: "commit_strategy", value: "vad"),
         ]
+        if speakerLabels { components.queryItems?.append(URLQueryItem(name: "diarize", value: "true")) }
         return components.url!
     }
 
@@ -86,10 +90,14 @@ enum ScribeWire {
         return String(decoding: try JSONSerialization.data(withJSONObject: message), as: UTF8.self)
     }
 
-    static func event(_ data: Data) throws -> (type: String, text: String?) {
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let type = object["message_type"] as? String else { throw SpeechSetupError.protocolError }
-        return (type, object["text"] as? String)
+    static func event(_ data: Data) throws -> ScribeEvent {
+        guard data.count <= 1_048_576,
+              let event = try? JSONDecoder().decode(ScribeEvent.self, from: data),
+              event.type.count <= 100, (event.text?.count ?? 0) <= 20_000,
+              (event.words?.count ?? 0) <= 20_000,
+              event.words?.allSatisfy({ $0.text.count <= 20_000 && ($0.speaker_id?.count ?? 0) <= 80 }) ?? true,
+              event.segment_index.map({ $0 >= 0 }) ?? true else { throw SpeechSetupError.protocolError }
+        return event
     }
 
     static func safeFailure(_ type: String) -> String {
@@ -103,24 +111,95 @@ enum ScribeWire {
     }
 }
 
+struct ScribeWord: Decodable, Sendable, Equatable {
+    let text: String
+    let start: Double?
+    let speaker_id: String?
+}
+
+struct ScribeEvent: Decodable, Sendable {
+    let message_type: String
+    var text: String? = nil
+    var segment_index: Int? = nil
+    var words: [ScribeWord]? = nil
+    var from_speaker_id: String? = nil
+    var to_speaker_id: String? = nil
+    var type: String { message_type }
+}
+
+struct SpeechSegment: Sendable {
+    let id: String
+    var index: Int?
+    var text: String
+    var words: [ScribeWord]?
+    let receivedAt: Double
+    var isDiarized: Bool
+}
+
 struct TranscriptText: Sendable {
     private(set) var committed = ""
     private(set) var partial = ""
     private(set) var partialUpdates = 0
     private(set) var committedSegments = 0
+    private(set) var segments: [SpeechSegment] = []
+    private(set) var partialWords: [ScribeWord]?
+    private(set) var partialReceivedAt = 0.0
+    private(set) var speakerAliases: [String: String] = [:]
+    private var nextLocalIndex = 0
 
     mutating func apply(type: String, text: String?) throws {
-        guard let text, text.count <= 20_000 else { throw SpeechSetupError.protocolError }
-        if type == "partial_transcript" {
+        try apply(ScribeEvent(message_type: type, text: text), receivedAt: 0)
+    }
+
+    func resolvedSpeaker(_ speaker: String?) -> String? {
+        guard var speaker else { return nil }
+        var visited = Set<String>()
+        while let next = speakerAliases[speaker], visited.insert(speaker).inserted { speaker = next }
+        return speaker
+    }
+
+    mutating func apply(_ event: ScribeEvent, receivedAt: Double) throws {
+        if event.type == "speakers_merged" {
+            guard let from = event.from_speaker_id, let to = event.to_speaker_id,
+                  from.count <= 80, to.count <= 80 else { throw SpeechSetupError.protocolError }
+            let target = resolvedSpeaker(to)!
+            if resolvedSpeaker(from) != target { speakerAliases[from] = target }
+            return
+        }
+        guard let text = event.text, text.count <= 20_000 else { throw SpeechSetupError.protocolError }
+        if event.type == "partial_transcript" {
+            if partial.isEmpty { partialReceivedAt = receivedAt }
             if partial != text { partialUpdates += 1 }
             partial = text // Replace revisions; do not append duplicated interim words.
-        } else if type == "committed_transcript" || type == "committed_transcript_with_timestamps" {
+            partialWords = event.words
+        } else if ["committed_transcript", "committed_transcript_with_timestamps", "diarized_transcript"].contains(event.type) {
+            if event.type == "diarized_transcript" && event.segment_index == nil { throw SpeechSetupError.protocolError }
             if !text.isEmpty {
-                committed += (committed.isEmpty ? "" : "\n") + text
-                committed = String(committed.suffix(20_000))
-                committedSegments += 1
+                let position = event.segment_index.flatMap { index in segments.firstIndex(where: { $0.index == index }) }
+                    ?? (event.type == "diarized_transcript"
+                        ? segments.firstIndex(where: { $0.index == nil && !$0.isDiarized && $0.text == text }) : nil)
+                if let position {
+                    // A delayed diarized event enriches the existing commit, not a new turn.
+                    if event.type == "diarized_transcript" || !segments[position].isDiarized {
+                        segments[position].text = text
+                        segments[position].words = event.words
+                        segments[position].isDiarized = event.type == "diarized_transcript"
+                        if let index = event.segment_index { segments[position].index = index }
+                    }
+                } else {
+                    let id = event.segment_index.map { "segment:\($0)" } ?? "local:\(nextLocalIndex)"
+                    nextLocalIndex += 1
+                    segments.append(SpeechSegment(id: id, index: event.segment_index, text: text, words: event.words,
+                        receivedAt: receivedAt, isDiarized: event.type == "diarized_transcript"))
+                    committedSegments += 1
+                }
+                while segments.count > 128 || (segments.count > 1 && segments.reduce(0, { $0 + $1.text.count }) > 20_000) {
+                    segments.removeFirst()
+                }
+                committed = segments.map(\.text).joined(separator: "\n")
             }
-            partial = ""
+            // Speaker labels arrive later and must not erase a newer live partial.
+            if event.type != "diarized_transcript" { partial = ""; partialWords = nil }
         }
     }
 }

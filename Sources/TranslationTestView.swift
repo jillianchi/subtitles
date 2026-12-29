@@ -5,6 +5,7 @@ struct TranslationTestView: View {
     @ObservedObject var translation: TextTranslation
     @ObservedObject var rolling: RollingTranslation
     let transcript: TranscriptText
+    @State private var followLatest = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -27,26 +28,64 @@ struct TranslationTestView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Text(translation.status).font(.caption).textSelection(.enabled)
-            ScrollView {
-                Text(translation.english.isEmpty ? "English will appear as Mandarin speech arrives when automatic mode is enabled." : translation.english)
-                    .font(.title3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
+            Toggle("Follow latest · turn off to read earlier speech", isOn: $followLatest)
+                .toggleStyle(.checkbox).font(.caption)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        if rolling.history.entries.isEmpty {
+                            Text("Conversation history will appear here as speech arrives.").foregroundStyle(.secondary)
+                        }
+                        ForEach(rolling.history.entries) { entry in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text((entry.translatedTurn ?? entry.turn).timeLabel).monospacedDigit()
+                                    Text((entry.translatedTurn ?? entry.turn).speakerLabel).bold()
+                                    Text(entry.turn.isProvisional ? "LIVE · MAY CHANGE" : "COMMITTED")
+                                        .foregroundStyle(.secondary)
+                                }.font(.caption)
+                                Text(entry.english ?? (rolling.isSourceActive && rolling.isEnabled &&
+                                     (rolling.attempts < RollingTranslationPolicy.limit || translation.isRequesting)
+                                     ? "Waiting for English…" : "English unavailable · automatic translation off, stopped or at limit"))
+                                    .font(.title3).textSelection(.enabled)
+                                    .foregroundStyle(entry.english == nil ? .secondary : .primary)
+                                if entry.turn.awaitingSpeakers {
+                                    Text("Speaker labels pending or unavailable").font(.caption2).foregroundStyle(.secondary)
+                                }
+                                if let translated = entry.translatedTurn, translated.source != entry.turn.source {
+                                    Text("English reflects earlier live wording; the next update is pending.")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                DisclosureGroup("Mandarin source") {
+                                    Text(entry.translatedTurn?.source ?? entry.turn.source).textSelection(.enabled)
+                                }.font(.callout)
+                            }
+                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(entry.turn.isProvisional ? Color.orange.opacity(0.08) : Color.gray.opacity(0.08),
+                                        in: RoundedRectangle(cornerRadius: 8))
+                        }
+                        Color.clear.frame(height: 1).id("history-bottom")
+                    }
+                }
+                .frame(height: 290)
+                .onChange(of: rolling.history.entries.map { "\($0.id)|\($0.turn.source)|\($0.turn.speaker ?? "unknown")|\($0.english ?? "")" }) { _, _ in
+                    if followLatest { proxy.scrollTo("history-bottom", anchor: .bottom) }
+                }
+                .onChange(of: followLatest) { _, enabled in
+                    if enabled { proxy.scrollTo("history-bottom", anchor: .bottom) }
+                }
             }
-            .frame(height: 130)
-            if let snapshot = translation.snapshot,
-               snapshot != TranslationSnapshot(transcript: transcript), !translation.english.isEmpty {
-                Text(rolling.isSourceActive && rolling.isEnabled
-                     ? "Newer Mandarin is available. English reflects an earlier snapshot while the next update is processed."
-                     : "English reflects an earlier snapshot of the Mandarin. Automatic updates are stopped; manual controls can translate the latest text.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            Text("Speaker labels are voice estimates, not Zoom names, and can be corrected. ~ timestamps mark approximate receipt time when audio timing is unavailable. History stays in memory for this test; a new speech test clears it.")
+                .font(.caption).foregroundStyle(.secondary)
             if let snapshot = translation.snapshot {
-                Text(snapshot.isProvisional ? "PROVISIONAL SOURCE → PROVISIONAL TRANSLATION" : "PROVIDER-COMMITTED SOURCE · ACCURACY UNVERIFIED")
-                    .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                DisclosureGroup("Mandarin snapshot used for this translation") {
+                DisclosureGroup("Most recent translation request and source") {
+                    Text(snapshot.isProvisional ? "Provisional source · may change" : "Committed source · accuracy unverified")
+                        .font(.caption).foregroundStyle(.secondary)
                     Text(snapshot.source).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    if snapshot.turnID == nil && !translation.english.isEmpty {
+                        Text(translation.english).textSelection(.enabled)
+                    }
                     if snapshot.wasClipped {
                         Text("Only the latest 800 characters were included; earlier context was omitted.")
                             .font(.caption).foregroundStyle(.secondary)
