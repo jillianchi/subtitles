@@ -7,12 +7,9 @@ struct TranslationTestView: View {
     let transcript: TranscriptText
     @State private var isFollowing = true
     @State private var jumpRequest = 0
-    @State private var showCaptionDetails = false
-    @State private var inspectedCaption: ConversationEntry?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            liveCaption
             HStack {
                 Text("Conversation history").font(.headline)
                 Spacer()
@@ -44,48 +41,6 @@ struct TranslationTestView: View {
     private func jumpToLive() {
         isFollowing = true
         jumpRequest += 1
-    }
-
-    private var liveCaption: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("LATEST ENGLISH").font(.caption.bold())
-                if let caption = rolling.latestCaption {
-                    let turn = caption.translatedTurn ?? caption.turn
-                    Text(turn.speakerLabel).font(.callout.bold())
-                    Text(turn.timeLabel).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                }
-                Spacer()
-                if translation.isRequesting { ProgressView().controlSize(.mini) }
-                Button {
-                    inspectedCaption = rolling.latestCaption
-                    showCaptionDetails = true
-                } label: { Image(systemName: "info.circle") }
-                    .buttonStyle(.plain).help("Full caption and Mandarin source")
-                    .disabled(rolling.latestCaption == nil)
-                    .popover(isPresented: $showCaptionDetails) {
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 14) {
-                                if let caption = inspectedCaption, let english = caption.english {
-                                    Text("Full latest caption").font(.headline)
-                                    CaptionSectionsView(english: english)
-                                    Divider()
-                                    Text("Mandarin source").font(.headline)
-                                    Text(caption.translatedTurn?.source ?? caption.turn.source).textSelection(.enabled)
-                                }
-                            }.padding(16)
-                        }.frame(width: 460, height: 360)
-                    }
-            }
-            Text(rolling.latestCaption?.english.map { CaptionLayout.latestSections($0).joined(separator: "\n") }
-                 ?? "English will appear here when speech is translated.")
-                .font(.system(size: 20)).lineSpacing(3).lineLimit(5).textSelection(.enabled)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            Text(rolling.isSourceActive ? "Latest two text sections · may lag or be revised" : "AI stopped · last caption remains visible")
-                .font(.caption).foregroundStyle(.secondary)
-        }
-        .padding(14).frame(height: 190)
-        .background(Color.blue.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private var diagnostics: some View {
@@ -131,7 +86,7 @@ struct TranslationTestView: View {
                 }.disabled(!translation.isRequesting)
             }
             Text("Manual translation sends up to 800 characters and may incur token charges. Turn automatic mode off in settings first. Cancel may still be charged.")
-            Text("Sentence breaks are not speaker changes. Unknown means voice labels were not supplied. Labels are estimates, not Zoom names. ~ times are approximate receipt times. A new speech test clears history.")
+            Text("Sentence breaks are not speaker changes. Voice labels appear only when experimental metadata is supplied. Labels are estimates, not Zoom names. ~ times are approximate receipt times. A new speech test clears history.")
         }
         .font(.caption).foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,7 +107,9 @@ struct ConversationHistoryRows: View {
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text((entry.translatedTurn ?? entry.turn).speakerLabel).bold()
+                        if let speaker = (entry.translatedTurn ?? entry.turn).speaker {
+                            Text("Voice \(speaker) · experimental").bold()
+                        }
                         Text((entry.translatedTurn ?? entry.turn).timeLabel).monospacedDigit().foregroundStyle(.secondary)
                         Text(entry.turn.isProvisional ? "LIVE · MAY CHANGE" : "COMMITTED")
                             .foregroundStyle(.secondary)

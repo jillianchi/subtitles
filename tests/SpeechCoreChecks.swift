@@ -3,6 +3,45 @@ import Foundation
 @main
 struct SpeechCoreChecks {
     @MainActor static func main() throws {
+        // Display pacing is separate from request pacing and has no API dependency.
+        var subtitles = SubtitlePresentation()
+        subtitles.offer(.init(id: "one", text: "We need deployment."))
+        subtitles.tick(at: 0)
+        precondition(subtitles.current?.text == "We need deployment.")
+        subtitles.offer(.init(id: "one", text: "We do not need deployment."))
+        subtitles.tick(at: 1)
+        precondition(subtitles.current?.text == "We need deployment.")
+        subtitles.tick(at: 3)
+        precondition(subtitles.current?.text == "We do not need deployment." && subtitles.isRevision)
+        precondition(subtitles.previous.isEmpty)
+        subtitles.setHeld(true)
+        subtitles.offer(.init(id: "two", text: "Start in Singapore."))
+        subtitles.offer(.init(id: "three", text: "Expand later."))
+        subtitles.tick(at: 20)
+        precondition(subtitles.current?.id == "one")
+        subtitles.setHeld(false)
+        subtitles.tick(at: 21)
+        precondition(subtitles.current?.id == "three" && subtitles.previous == "We do not need deployment.")
+        precondition(!subtitles.isRevision && subtitles.skippedUpdates == 1)
+        let stillCaption = subtitles
+        subtitles.tick(at: 30)
+        precondition(subtitles == stillCaption)
+        precondition(subtitles.current?.id == "three") // No stale queued replay.
+        subtitles.offer(.init(id: "three", text: "Different draft."))
+        subtitles.offer(.init(id: "three", text: "Expand later."))
+        subtitles.tick(at: 40)
+        precondition(subtitles.current?.text == "Expand later.") // Reversion clears pending.
+
+        var correctedContext = SubtitlePresentation()
+        correctedContext.offer(.init(id: "a", text: "We need deployment."))
+        correctedContext.tick(at: 0)
+        correctedContext.offer(.init(id: "a", text: "We do not need deployment."))
+        correctedContext.offer(.init(id: "b", text: "Start smaller."))
+        correctedContext.tick(at: 3)
+        precondition(correctedContext.previous == "We do not need deployment.")
+        precondition(correctedContext.current?.text == "Start smaller.")
+        print("Subtitle pacing checks passed: reading interval, negation revision, hold/resume, corrected previous context and bounded latest-wins replacement. No live UI test.")
+
         // Exact encoding matters: Float32 bytes are not a valid PCM16 payload.
         let encoded = ScribeWire.pcm16([0, 1, -1, 0.5, -.infinity, .nan, 2])
         precondition(Array(encoded) == [0, 0, 255, 127, 0, 128, 0, 64, 0, 0, 0, 0, 255, 127])

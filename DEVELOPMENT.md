@@ -11,6 +11,37 @@ capture -> rolling English captions**. A downloaded recording is not required.
 Captions should update during continuous speech, with provisional updates
 clearly distinguished from stabilized text.
 
+## Floating caption lesson — v0.9
+
+User approved a separate floating subtitle window and sentence-separated history,
+with no speaker labels by default. `CompanionView` owns one capture pipeline and
+one `FloatingCaptions` controller; the NSPanel consumes existing latest-caption
+results. It never starts a model request. Main history no longer duplicates the
+latest-English card. Optional experimental speaker controls move into diagnostics.
+
+`SubtitlePresentation` is a deterministic latest-wins display policy with a
+three-second minimum reading interval, a single pending replacement, and explicit
+hold/resume. Same-ID revisions replace the current item and show a revised badge;
+new IDs retain previous context. Provider source IDs can change across commits,
+so the generic “may change” warning remains necessary. Fast arrivals can skip
+intermediate drafts/pieces on the overlay; full available results stay in history.
+This policy trades display smoothness for up to about three seconds of additional
+local delay when not held. It does not measure acoustic/model latency, identify
+speakers, or guarantee correctness of a provisional negation. Long text is an
+excerpt with a frozen full-text popover, not silently claimed to be complete.
+
+The authored local preview exercises the same display policy and history rows,
+including a negation correction. It is blocked during capture or model work and
+live controls are disabled during preview. No credential or network access.
+Closing the panel hides it, closing the registered main window quits, and Hold
+only affects display. Stop AI uses the existing disconnect method. All old speech,
+translation, batching, usage and session limits remain unchanged.
+
+Build and offline tests are development evidence only. The mini must verify
+window placement/full-screen behavior, correction visibility, reading stability,
+Hold/Resume, history navigation and Stop AI before judging usability. No capture,
+model session or real `.env` access on the development Mac.
+
 ## Current implementation
 
 The user verified selected-application audio, live Mandarin transcription and
@@ -110,7 +141,7 @@ session without sharing secrets or private meeting content.
 
 ## Next technical steps
 
-1. On the personal mini, test v0.8 with 20–30s uninterrupted public speech.
+1. On the personal mini, first test v0.9 Local layout preview, then 20–30s uninterrupted public speech.
    Confirm LIVE English rows appear before a pause, older rows receive English
    while new speech continues, and pending count does not grow without bound.
    Inspect finish reason/usage and test scrollback/Jump to live as before.

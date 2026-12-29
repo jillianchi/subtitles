@@ -1,19 +1,40 @@
 # Conversation Companion — live transcription lesson
 
-The app has a **real audio test** and a separate **text simulation** tab.
-Version **0.8** provides timestamped conversation history, automatic English per row
-and **experimental speaker labels** using ElevenLabs Scribe v3 Live through
-OpenRouter. Speaker labels default OFF, using the earlier v2 baseline; enable
-them explicitly to compare the experimental v3 speech path. The speech
-test still ends after 60 seconds. The local meter alone sends no audio.
+Version **0.9** separates **floating English captions** from the main window’s
+sentence-separated history and settings. The movable, fixed-size subtitle window
+stays above ordinary windows and shows the latest excerpt plus previous context.
+There are no speaker labels in floating captions. Speaker detection stays off by
+default; the v3 experiment is under Audio settings & diagnostics.
 
-The user verified browser capture, Mandarin transcription and live English on
-the personal Mac mini. In v0.7 the latest caption updated during playback while
-history waited for a pause. V0.8 displays provisional history and gives older
-pieces space in each translation request. Native build and synthetic checks pass;
-live structured-batch compatibility, latency, cost and translation quality still
-need testing. Speaker detection is tentative and has no measured accuracy. The
-text tab remains authored captions on a timer, unrelated to captured audio.
+Captions use the existing live translation results, with no extra model calls.
+A three-second minimum reading interval coalesces incoming updates into one
+pending replacement. This adds up to about three seconds of display delay when
+not held, on top of speech/translation delay. It can skip intermediate drafts or
+pieces during fast updates; it is not a complete transcript or a guarantee of
+reading time. English may be revised, including negations. The full available
+English and Mandarin remain in history. Long captions show an excerpt; **Full
+text** opens a frozen copy for reading.
+
+**Hold captions** freezes only the floating display. Audio/model work and charges
+continue. **Resume captions** shows the newest pending result, without replaying a
+backlog. **Stop AI** disconnects model work; the local audio meter may continue
+until Stop capture. Closing the subtitle window only hides it. Closing the main
+window or quitting ends the app and capture; minimizing it leaves AI running.
+
+The user verified capture, Mandarin, live English and improved history on the
+personal Mac mini. The new window has passed native build and offline checks;
+its placement, readability and full-screen behavior still need mini testing.
+Speaker accuracy, language quality and end-to-end delay are not established.
+
+## First try: free local layout preview
+
+Open **Local layout preview → Play local preview**. Fictional captions arrive
+every four seconds, including a correction from “need” to “do not need”. The same
+floating display policy and history row layout are used, with no audio, keys,
+network calls or charges. Drag the caption window beside a video, try holding and
+resuming, and open History. End preview before starting live audio. Starting the
+preview is disabled while capture/AI is active. Preview stays explicitly marked
+until ended; the last sample remains readable after playback finishes.
 
 ## Build and open
 
@@ -39,18 +60,18 @@ signature: macOS can still require capture permission again after code changes.
 
 1. Open a public YouTube video in Safari, Chrome or another browser. Keep the
    browser open, the video playing and its player/tab unmuted.
-2. In **Real audio test**, click **Load / refresh apps**. If capture permission
+2. In **Live history & settings**, click **Load / refresh apps**. If capture permission
    is missing, click the separate **Grant capture access…** button. The app
    requests it at most once per launch; Load apps does not repeatedly request
    it when the permission check fails. The setting is under **System Settings →
    Privacy & Security → Screen & System Audio Recording** (wording varies by
    macOS). Quit/reopen if requested, then load apps again.
-3. Select the browser, then click **Start audio meter**. The buffer count should
+3. Select the browser, then expand Audio settings & diagnostics and click **Start local audio meter**. The buffer count should
    increase and the level should vary while sound plays.
 4. Pause the video. The level should drop; resume it and the level should rise.
    Buffers can continue during silence, so a count alone does not prove speech
    was captured. This test works with any spoken language or music.
-5. Click **Stop capture**. The count should stop increasing. Closing the last
+5. Click **Stop capture**. The count should stop increasing. Closing the main
    app window or quitting also ends capture.
 
 Capture is scoped to an **application**, potentially all its tabs/windows. It
@@ -93,7 +114,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-The current version (0.8) is shown at the bottom of the real-audio tab. If there is still
+The current version (0.9) is shown at the top of Live history & settings. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.
@@ -186,16 +207,17 @@ References checked for this lesson:
 
 ## Automatic English during speech
 
-In version 0.8, keep **Automatic English** checked, select the
+Keep **Automatic English** checked, open floating captions, select the
 browser and click **Start transcription…**. The start notice covers both audio
 upload and repeated text-model requests. Test a public Mandarin conversation
 with two distinct voices for 20–30 seconds.
 
-## Speaker-labelled conversation history
+## Timestamped conversation history
 
-Each row shows a timestamp, **Speaker 1 / Speaker 2 / Unknown speaker**, English
-and expandable Mandarin source. Labels are voice estimates, not participant
-names. There is no name inference or connection to Zoom's participant list.
+Each row shows a timestamp, sentence-separated English and expandable Mandarin
+source. Default v2 rows have no speaker label. If the optional v3 experiment
+provides a label, the row shows **Voice [ID] · experimental**. Labels are voice
+estimates, not participant names. There is no name inference or connection to Zoom's participant list.
 Overlapping/similar voices can be mislabelled; provisional labels and even
 previous IDs can change. Provider commits alone are not speaker changes, and a
 single commit may contain several voices. Missing word metadata stays Unknown.
@@ -244,10 +266,11 @@ network/model speed, recognition quality and sustained backlog remain unmeasured
 The pending-row count in diagnostics helps identify whether capacity is keeping
 up. This does not guarantee complete history under every speaking rate.
 
-A fixed **Latest English** panel keeps the last successful newest-row caption visible
-with its original source and voice estimate, even when that live row becomes a
-commit or splits into speaker turns. Older backfill responses do not replace
-this panel. It can still lag behind speech and is not proof of live accuracy.
+The separate floating caption window keeps the last successful newest-row English
+visible across live-to-commit changes. Older backfill responses do not replace
+it. It has no speaker labels and can lag or be revised. The three-second display
+interval is additional to the model/request timing; see the layout explanation
+at the top of this README.
 
 Up to 64 successful translations are cached by exact source text in memory for
 this test. Exact-source reuse survives live-to-commit IDs and corrected speaker
@@ -266,12 +289,11 @@ completing more paid requests.
 
 ### Readable captions without inventing speakers
 
-V0.6.2 fixes the long-paragraph display seen in the v2 test. The latest caption
-shows only the last two short text sections. In v0.7 it is bounded to five
-visible lines in a fixed-height panel. Its info button opens the full caption
-and Mandarin in a separate popover; it freezes that caption for reading, even
-if later revisions mean it no longer matches a history row. History shows every sentence of each available translation with visible
-breaks. A single provider commit can still contain a long conversation.
+History shows every sentence of each available translation with visible breaks.
+The floating window shows the last short section in larger type, with previous
+context above it and no scrolling. Long text may be truncated on the overlay;
+Full text opens a frozen English copy, while history holds source disclosures.
+A provider commit can still contain more than one sentence or person.
 
 Formatting uses macOS's built-in NaturalLanguage sentence tokenizer locally,
 with a 220-character display-section bound for unpunctuated speech. Decimal
@@ -281,14 +303,14 @@ no separate timestamps, speaker identities or inferred Mandarin/English word
 alignment. The source disclosure covers the whole original translated chunk.
 
 Sentence boundaries are not speaker turns. V2 supplies no voice labels, so
-Unknown is expected. Only the optional v3 test can supply estimated speaker
+history has no speaker badge by default. Only the optional v3 test can supply estimated speaker
 identities; its latency and compatibility remain to be established. Formatting
 cannot recover that information from the screenshot's text alone.
 
 ### Hands-free live view
 
-The main page no longer scrolls. The caption stays fixed above a dedicated
-conversation-history pane, which gets the remaining window space. V0.8 shows both provisional and committed speech in the pane; changing words
+The main page no longer scrolls. The dedicated conversation-history pane gets
+the remaining window space; captions live in their separate floating window. V0.8 shows both provisional and committed speech in the pane; changing words
 updates the existing draft row. A commit is a provider segment, not necessarily
 a sentence or speaker boundary. The speech models and limits are unchanged;
 v0.8 changes translation scheduling/output to bounded batches.
@@ -297,13 +319,13 @@ While following, the history viewport stays at the bottom as completed turns
 and their translations arrive. Draft rows update in place.
 A deliberate upward wheel/trackpad scroll or scrollbar drag holds the current
 history snapshot and shows **Jump to live**; incoming English still updates the
-fixed caption. This prevents late translations and speaker corrections from
+floating caption. This prevents late translations and speaker corrections from
 moving the text being read. Jump to live, or scrolling to the bottom, refreshes
 the snapshot and resumes hands-free following. A new speech test resets it.
 
 **Audio settings & diagnostics** and **Translation diagnostics & manual tools**
-are collapsed by default. Speaker labels and automatic-English toggles, source
-selection, start/disconnect/stop and the billing indicator remain visible.
+are collapsed by default. Experimental speaker labels are inside audio settings;
+automatic English, source selection, start/disconnect/stop and billing remain visible.
 Reading history does not pause capture, transcription, translation or billing.
 Only Disconnect AI / Stop capture / the existing test limit closes AI work.
 
@@ -320,7 +342,7 @@ speaker attribution accuracy require separate evaluation.
 Since the user also observes delayed Mandarin, scheduling alone cannot explain
 or fix the whole problem. V2 is now the default; speaker labels remain an
 explicit v3 option. Test the same public clip twice: v2 first, then stop capture
-and enable v3 speaker labels. Compare both Mandarin arrival and Latest English.
+and enable v3 speaker labels. Compare both Mandarin arrival and floating English, allowing for the local display interval.
 The models/translation parameters, throttle, test duration and attempt cap are
 otherwise unchanged.
 
@@ -359,7 +381,7 @@ This lesson connects the text output of speech recognition to a text model:
 Browser audio → Scribe → Mandarin transcript → manual snapshot → English
 ```
 
-To isolate one manual request in version 0.8, expand **Translation diagnostics & manual tools**:
+To isolate one manual request in version 0.9, expand **Translation diagnostics & manual tools**:
 
 1. Start transcription and play 10–15 seconds of public Mandarin speech.
 2. Click **Disconnect AI** to stop the time-based speech connection. Its text
@@ -481,13 +503,17 @@ bash test_speech_core.sh
 - `Sources/RollingTranslationPolicy.swift` and `Sources/RollingTranslation.swift`:
   pending-row selection, throttling, attempt cap, cost counters and lifecycle.
   Deterministic checks use synthetic continuous updates, with no inference.
-- `Sources/TranslationDemo.swift`: the original authored text simulation and the
-  app's two-tab window. Its 1.2-second pacing is artificial, not translation latency.
+- `Sources/TranslationDemo.swift`: shared pipeline ownership, history/settings tab
+  and local preview tab, with no duplicate model session.
+- `Sources/FloatingCaptions.swift`: dedicated NSPanel, history navigation,
+  hold/stop controls and authored four-second preview (not measured latency).
+- `Sources/SubtitlePresentation.swift`: deterministic reading interval,
+  bounded pending replacement and correction/hold policy.
 - `build.sh`: compiles Swift and bundles the app using Apple's installed tools.
 
-The next milestone is to test v0.8 provisional history and structured batches
-on the personal mini during uninterrupted speech, then measure speaker accuracy
-and translation delay. Neither has been measured
-by the offline tests. See `DEVELOPMENT.md` for the goal and two-Mac
-workflow. Real meeting use requires appropriate authorization and data handling;
-outgoing replies remain a future, user-reviewed feature.
+The next milestone is to judge v0.9's floating layout using the local preview,
+then public continuous speech on the personal mini. Readability, live latency,
+speaker accuracy and translation quality need runtime evaluation; offline tests
+do not establish these. See `DEVELOPMENT.md` for the goal and two-Mac workflow.
+Real meeting use requires appropriate authorization and data handling; outgoing
+replies remain a future, user-reviewed feature.

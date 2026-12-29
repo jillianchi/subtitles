@@ -286,7 +286,7 @@ final class AudioCapture: ObservableObject {
 
 @MainActor
 struct AudioCaptureView: View {
-    @StateObject private var capture = AudioCapture()
+    @ObservedObject var capture: AudioCapture
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -344,10 +344,6 @@ struct SpeechTestView: View {
                     .font(.caption.bold()).foregroundStyle(transcription.isConnected ? .orange : .secondary)
             }
             HStack {
-                Toggle("Speaker labels · v3", isOn: $transcription.speakerLabels)
-                    .toggleStyle(.checkbox)
-                    .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
-                    .help("Experimental Scribe v3 voice detection. Off uses the v2 baseline. Stop capture before changing.")
                 Toggle("Automatic English", isOn: Binding(get: { rolling.isEnabled }, set: { rolling.setEnabled($0) }))
                     .toggleStyle(.checkbox)
                 Spacer()
@@ -359,6 +355,9 @@ struct SpeechTestView: View {
             DisclosureGroup("Audio settings & diagnostics") {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
+                        Toggle("Experimental speaker labels · v3", isOn: $transcription.speakerLabels)
+                            .toggleStyle(.checkbox)
+                            .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
                         Text("Play a public Mandarin video in the selected app. Capture may include all its tabs/windows. No microphone, screen image output or recording to disk.")
                         Text("\(transcription.speakerLabels ? "Scribe v3 Live · experimental voice labels" : "Scribe v2 Realtime · no voice labels") via OpenRouter · Mandarin (zh)")
                         Text("V2 is the baseline. V3 speaker labels may affect delay and remain experimental through OpenRouter. There is no automatic model fallback or retry.")
