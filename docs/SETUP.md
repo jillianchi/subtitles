@@ -11,8 +11,8 @@ with access to the configured models, and macOS capture permission. The build
 uses the host CPU architecture; it does not produce a universal binary.
 
 ```sh
-git clone https://github.com/jillianchi/live-translation.git
-cd live-translation
+git clone https://github.com/jillianchi/subtitles.git
+cd subtitles
 bash build.sh --install
 open "$HOME/Applications/Subtitles.app"
 ```

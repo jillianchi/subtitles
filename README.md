@@ -83,8 +83,8 @@ Requires macOS 14+, compatible Xcode Command Line Tools and an OpenRouter key
 with access to the configured models.
 
 ```sh
-git clone https://github.com/jillianchi/live-translation.git
-cd live-translation
+git clone https://github.com/jillianchi/subtitles.git
+cd subtitles
 bash build.sh --install
 open "$HOME/Applications/Subtitles.app"
 ```
