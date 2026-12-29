@@ -3,10 +3,12 @@
 The app now has a **real audio test** and a separate **text simulation** tab.
 The real tab offers a local audio meter and a separate, explicit **60-second
 Mandarin transcription test** using OpenRouter and ElevenLabs Scribe v2 Realtime.
-English translation is not connected. The text simulation still uses authored
-captions on a timer, unrelated to captured audio. Live transcription code has
-compiled and passed offline checks; live API behavior needs testing on the
-personal Mac mini. The earlier audio meter was verified there by the user.
+It also has a **Translate current text** button for a manual English snapshot.
+English does not update automatically. The text simulation still uses authored
+captions on a timer, unrelated to captured audio. The user verified real browser
+capture and live transcription on the personal mini, with a slight unmeasured
+lag. Translation code has compiled and passed offline checks; live translation
+quality, usage and timing still need testing there.
 
 ## Build and open
 
@@ -86,7 +88,7 @@ Quit/reopen once if macOS requests it. Reopen the same build for the retry;
 rebuilding again can invalidate another grant. Keep browser windows open on this
 Mac and load apps again. Do not reset permissions for unrelated apps.
 
-Version 0.3.1 is shown at the bottom of the real-audio tab. If there is still
+The current version (0.4) is shown at the bottom of the real-audio tab. If there is still
 a prompt or empty list, report the exact pop-up/buttons and the status message
 including any error code. Do not assume it is an API or key problem: app listing
 happens before a transcription connection is opened.
@@ -169,6 +171,62 @@ References checked for this lesson:
   requires useful partial updates during continuous speech; do not treat a final
   transcript as proof of that capability.
 
+## Translate one Mandarin snapshot into English
+
+This lesson connects the text output of speech recognition to a text model:
+
+```text
+Browser audio → Scribe → Mandarin transcript → manual snapshot → English
+```
+
+After updating/building version 0.4:
+
+1. Start transcription and play 10–15 seconds of public Mandarin speech.
+2. Click **Disconnect AI** to stop the time-based speech connection. Its text
+   remains available. This is useful for isolating translation cost in the test.
+3. Click **Translate current text**. The notice above the button explains the
+   text upload and token charges. One click sends one request with up to the
+   latest 800 Mandarin characters. No new audio is sent by the translation call.
+4. Read the English alongside **Mandarin snapshot used for this translation**.
+   If the source included interim words, the English is also labelled provisional.
+   If older context was clipped, the app says so. Speech can keep changing while
+   translating; the result always corresponds to the frozen snapshot shown.
+5. Check reported cost and request time. Expand **Translation request details**
+   to see model, provider, input/output/reasoning tokens, finish reason and ID.
+
+You can also translate during speech; the button takes a snapshot without
+waiting for a pause or provider commit. This is a manual integration lesson,
+not automatic rolling translation. Repeated clicks each make another billable
+request. There is at most one translation request in flight, a 30s timeout and
+no automatic retry. **Cancel translation** cancels locally; the provider may
+already have processed it and charged. **Disconnect AI** and **Stop capture**
+also cancel any in-flight translation. The 60s timer applies to the speech
+connection; a translation request already sent has its own timeout.
+
+### Translation model and failure cases
+
+This reuses the user's earlier `nvidia/nemotron-3.5-lightning` as a baseline, with
+`reasoning.enabled=false`, `max_tokens=1000` and automatic provider routing
+requiring those controls. Public endpoint metadata was checked on 2026-12-29.
+This is not a claim that it is the best Mandarin translation model or that a
+request control is always honored; reported reasoning usage is shown when
+available. No model quality evaluation has run for this translation prompt.
+
+The prompt treats the transcript as data, asks for faithful English including
+negations/numbers/names, and forbids inventing the end of unfinished speech. The
+model gets no tools or credentials in its messages. These instructions do not
+prove semantic correctness or immunity to misleading source content. A hearing
+error can become a fluent but wrong translation. Compare against a reference
+and test negations, numbers and technical vocabulary before relying on output.
+
+Empty or unfinished (`length`, etc.) completions are not displayed as completed
+translations. Reported usage remains visible even for those failures. Missing
+cost is shown as unreported rather than zero. HTTP/network failures do not
+expose raw bodies, headers or keys. A cancelled/failed request may still cost
+money. Displayed time measures this text request, not speech-to-English delay.
+Automatic updates, glossary/context memory, model comparison and end-to-end
+latency measurements are later lessons.
+
 ## Prepare an OpenRouter key
 
 On your personal test Mac, inside this repository:
@@ -187,7 +245,7 @@ Files starting with a dot are normally hidden in Finder. You do not need to
 make the file visible or paste the key into source code or chat.
 
 The setup command makes no network request or API charge. The native app reads
-the key only when you explicitly start transcription. Opening the app does not
+the key when you explicitly start transcription or translate text. Opening the app does not
 connect to OpenRouter. Environment variables override `.env` when present.
 
 ## Check realtime access (no audio sent)
@@ -227,12 +285,16 @@ bash test_speech_core.sh
   synthetic samples; no real `.env` or network access is needed.
 - `Sources/RealtimeTranscription.swift`: authenticated WebSocket, bounded upload
   queue, incoming text, connection timeout, cancellation and test duration cap.
+- `Sources/TranslationProtocol.swift`: bounded source snapshots, translation
+  prompt/request, response parsing and completion checks.
+- `Sources/TextTranslation.swift` and `Sources/TranslationTestView.swift`: one
+  cancellable request per click, source/result pairing and reported usage.
 - `Sources/TranslationDemo.swift`: the original authored text simulation and the
   app's two-tab window. Its 1.2-second pacing is artificial, not translation latency.
 - `build.sh`: compiles Swift and bundles the app using Apple's installed tools.
 
-The next milestone is to test live Mandarin transcription on the personal mini,
-then add English translation. Neither accuracy nor real-world delay has been
-measured by the offline tests. See `DEVELOPMENT.md` for the goal and two-Mac
+The next milestone is to test the English snapshot on the personal mini, then
+design rolling updates. Neither accuracy nor real-world delay has been measured
+by the offline tests. See `DEVELOPMENT.md` for the goal and two-Mac
 workflow. Real meeting use requires appropriate authorization and data handling;
 outgoing replies remain a future, user-reviewed feature.

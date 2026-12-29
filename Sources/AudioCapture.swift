@@ -90,6 +90,7 @@ final class AudioMeterOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unche
 @MainActor
 final class AudioCapture: ObservableObject {
     let transcription = RealtimeTranscription()
+    let translation = TextTranslation()
     @Published private(set) var applications: [SCRunningApplication] = []
     @Published var selectedPID: Int32 = 0
     @Published private(set) var isBusy = false
@@ -173,7 +174,10 @@ final class AudioCapture: ObservableObject {
                 return
             }
             let filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
-            if transcribe { try await transcription.connect() }
+            if transcribe {
+                translation.reset()
+                try await transcription.connect()
+            }
             let configuration = SCStreamConfiguration()
             configuration.capturesAudio = true
             configuration.excludesCurrentProcessAudio = true
@@ -243,7 +247,7 @@ final class AudioCapture: ObservableObject {
 
     func stop() async {
         guard !isBusy else { return }
-        transcription.stop()
+        disconnectAI()
         isBusy = true
         defer { isBusy = false }
         session = UUID()
@@ -260,6 +264,11 @@ final class AudioCapture: ObservableObject {
             status = "Stop failed: \(error.localizedDescription). Try Stop again or quit the app."
         }
     }
+
+    func disconnectAI() {
+        transcription.stop()
+        translation.cancel()
+    }
 }
 
 @MainActor
@@ -270,7 +279,7 @@ struct AudioCaptureView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 Text("Browser audio → Mandarin text").font(.title2.bold())
-                Text("Open a public Mandarin YouTube video on this same Mac, load apps and select its browser. Choose the local meter or a 60-second transcription test. English translation comes next.")
+                Text("Open a public Mandarin YouTube video on this same Mac, load apps and select its browser. Start transcription, then translate a snapshot of its text. Automatic rolling English updates come later.")
                     .foregroundStyle(.secondary)
                 HStack {
                     Button("Load / refresh apps") { Task { await capture.loadApplications() } }
@@ -313,8 +322,8 @@ struct AudioCaptureView: View {
                         .disabled(capture.isBusy || !capture.isCapturing)
                     if capture.isBusy { ProgressView().controlSize(.small) }
                 }
-                SpeechTestView(capture: capture, transcription: capture.transcription)
-                Text("Capture covers the selected app, potentially all tabs/windows. No microphone, screen image output or recording to disk. The meter stays local; Start transcription sends audio to OpenRouter and ElevenLabs.")
+                SpeechTestView(capture: capture, transcription: capture.transcription, translation: capture.translation)
+                Text("Capture covers the selected app, potentially all tabs/windows. No microphone, screen image output or recording to disk. The meter stays local; transcription uploads audio, and Translate current text sends a text snapshot to OpenRouter and its providers.")
                     .font(.caption).foregroundStyle(.secondary)
                 Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")")
                     .font(.caption2).foregroundStyle(.secondary)
@@ -329,6 +338,7 @@ struct AudioCaptureView: View {
 struct SpeechTestView: View {
     @ObservedObject var capture: AudioCapture
     @ObservedObject var transcription: RealtimeTranscription
+    @ObservedObject var translation: TextTranslation
     @State private var confirmUpload = false
 
     var body: some View {
@@ -341,8 +351,8 @@ struct SpeechTestView: View {
             HStack {
                 Button("Start transcription…") { confirmUpload = true }
                     .disabled(capture.isBusy || capture.isCapturing || capture.selectedPID == 0)
-                Button("Disconnect AI") { transcription.stop() }
-                    .disabled(!transcription.isConnected && !transcription.isConnecting)
+                Button("Disconnect AI") { capture.disconnectAI() }
+                    .disabled(!transcription.isConnected && !transcription.isConnecting && !translation.isRequesting)
                 Spacer()
                 Text(transcription.isConnected ? "AI CONNECTION OPEN · BILLING ACTIVE" : "AI DISCONNECTED")
                     .font(.caption.bold())
@@ -360,7 +370,7 @@ struct SpeechTestView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     if transcription.transcript.committed.isEmpty && transcription.transcript.partial.isEmpty {
-                        Text("Mandarin words will appear here. English translation is not connected yet.")
+                        Text("Mandarin words will appear here. Translate current text below sends one snapshot for English translation.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -370,6 +380,7 @@ struct SpeechTestView: View {
             .frame(height: 140)
             Text("Audio chunks sent: \(transcription.chunksSent) · Partial changes: \(transcription.transcript.partialUpdates) · Committed segments: \(transcription.transcript.committedSegments)")
                 .font(.caption).monospacedDigit()
+            TranslationTestView(translation: translation, transcript: transcription.transcript)
         }
         .alert("Send public browser audio?", isPresented: $confirmUpload) {
             Button("Cancel", role: .cancel) {}

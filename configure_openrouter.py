@@ -26,7 +26,7 @@ def main() -> int:
     print("This saves your key in live-translation/.env as plaintext, readable only")
     print("by your macOS user. Git ignores this file; it stays on this computer.")
     print("This setup sends no audio or network request. The app reads the key only")
-    print("when you explicitly start transcription.")
+    print("when you explicitly start transcription or request translation.")
     try:
         # Refuse environments where getpass cannot hide keyboard input.
         with warnings.catch_warnings():

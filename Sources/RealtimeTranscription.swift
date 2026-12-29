@@ -3,7 +3,7 @@ import Combine
 
 // A personal native client can keep its local key out of the UI and source.
 // A distributed product needs a separate credential/authentication design.
-private final class SpeechSessionDelegate: NSObject, URLSessionTaskDelegate {
+final class NoRedirectSessionDelegate: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,
@@ -40,7 +40,7 @@ final class RealtimeTranscription: ObservableObject {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
-        let session = URLSession(configuration: configuration, delegate: SpeechSessionDelegate(), delegateQueue: nil)
+        let session = URLSession(configuration: configuration, delegate: NoRedirectSessionDelegate(), delegateQueue: nil)
         let connection = session.webSocketTask(with: request)
         connection.maximumMessageSize = 1_048_576
         urlSession = session

@@ -14,17 +14,20 @@ clearly distinguished from stabilized text.
 ## Current implementation
 
 The user built and opened the text simulation on the personal test Mac.
-The user also verified selected-application audio arriving on the real meter.
-The next version adds an explicit 60-second Mandarin transcription test using
-OpenRouter's realtime alpha and Scribe v2 Realtime. The meter alone stays local;
-transcription requires a separate button and data/cost notice. There is no
+The user verified selected-application audio and live Mandarin transcription,
+with a slight unmeasured lag. It uses OpenRouter's realtime alpha and Scribe v2
+Realtime, with a 60-second speech test cap. The next version adds a manual
+English translation button using the earlier Nemotron model as a baseline.
+One click sends a bounded snapshot and displays reported usage and request time;
+English is not yet automatically updated. The meter alone stays local;
+transcription and translation have explicit actions/data/cost notices. There is no
 microphone input, screen image output or recording to disk. The separate text
 tab remains an authored simulation, unrelated to the real audio.
 
 Source is built on the development machine without starting capture there.
-Live API behavior must be checked on the personal test Mac. Code compiles and
-offline checks pass, but no real transcription test has run on the development
-Mac. English translation and end-to-end latency measurements are not implemented.
+New API behavior must be checked on the personal test Mac. Code compiles and
+offline checks pass, but no real transcription/translation call has run on the
+development Mac. Live English quality and end-to-end latency are unmeasured.
 
 ## Learn one step at a time
 
@@ -63,13 +66,12 @@ session without sharing secrets or private meeting content.
 
 ## Next technical steps
 
-1. Test live Mandarin transcription on the personal mini using public browser
-   playback. Catalog access and local meter input are user-verified; WebSocket
-   admission, sample compatibility and recognition are not yet verified.
-2. Observe partial text changes during continuous speech, then pause/resume and
-   Stop. Confirm Disconnect AI and the test cap close the network connection.
-   Capture covers the selected app, potentially all its tabs.
-3. Add rolling English translation only after examining recognition failures.
+1. Test manual English translation on the personal mini using a snapshot of
+   public Mandarin speech. Examine exact source, English, cost and request time.
+2. Evaluate both recognition and translation failures using known references,
+   especially negations, numbers, technical vocabulary and incomplete speech.
+3. Design automatic rolling translation after examining the manual result:
+   throttle calls, handle revisions/stale results and bound cost/latency.
 4. Measure phrase-to-caption delay, revisions,
    negations, technical vocabulary and continuity without speaker pauses.
 5. Add a small repeatable quality evaluation with bilingual review.

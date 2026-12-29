@@ -45,6 +45,36 @@ struct SpeechCoreChecks {
             _ = try ScribeWire.event(Data(#"{"wrong":"shape"}"#.utf8))
             preconditionFailure("Invalid protocol accepted")
         } catch { }
-        print("Speech core checks passed: PCM16 encoding, chunk payload, local config, partial revisions and protocol validation. No audio capture or network.")
+        let snapshot = TranslationSnapshot(transcript: text)
+        try text.apply(type: "partial_transcript", text: "但是我们希望")
+        precondition(snapshot.source == "我们不需要。\n但是" && snapshot.isProvisional)
+        precondition(snapshot.source != TranslationSnapshot(transcript: text).source)
+        var longTranscript = TranscriptText()
+        try longTranscript.apply(type: "committed_transcript", text: String(repeating: "字", count: 900))
+        let clipped = TranslationSnapshot(transcript: longTranscript)
+        precondition(clipped.source.count == 800 && clipped.wasClipped && !clipped.isProvisional)
+        let request = try JSONSerialization.jsonObject(with: TranslationWire.body(for: snapshot)) as! [String: Any]
+        precondition(request["stream"] as? Bool == false)
+        precondition((request["reasoning"] as? [String: Bool])?["enabled"] == false)
+        precondition((request["provider"] as? [String: Bool])?["require_parameters"] == true)
+        let messages = request["messages"] as! [[String: String]]
+        let source = try JSONSerialization.jsonObject(with: Data(messages[1]["content"]!.utf8)) as! [String: Any]
+        precondition(source["mandarin"] as? String == snapshot.source)
+        precondition(source["source_status"] as? String == "provisional")
+        let success = try TranslationWire.response(Data(#"{"id":"fixture-only","model":"example/model","provider":"example","choices":[{"message":{"content":"We do not need it."},"finish_reason":"stop"}],"usage":{"cost":0.00001,"prompt_tokens":50,"completion_tokens":10,"completion_tokens_details":{"reasoning_tokens":0}}}"#.utf8))
+        let english = try success.completedEnglish()
+        precondition(english == "We do not need it." && success.usage?.cost == 0.00001)
+        let truncated = try TranslationWire.response(Data(#"{"choices":[{"message":{"content":"We"},"finish_reason":"length"}],"usage":{"cost":0.00002}}"#.utf8))
+        precondition(truncated.usage?.cost == 0.00002)
+        do {
+            _ = try truncated.completedEnglish()
+            preconditionFailure("Truncated translation accepted as complete")
+        } catch { }
+        let empty = try TranslationWire.response(Data(#"{"choices":[{"message":{"content":null},"finish_reason":"stop"}]}"#.utf8))
+        do {
+            _ = try empty.completedEnglish()
+            preconditionFailure("Empty translation accepted")
+        } catch { }
+        print("Speech/translation core checks passed: PCM, protocol/config, partial revisions, bounded immutable snapshots, request controls and completion/cost handling. No audio capture or network.")
     }
 }
