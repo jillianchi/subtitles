@@ -1,0 +1,55 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+struct SubtitlesView: View {
+    @StateObject private var capture = AudioCapture()
+    @StateObject private var captions = FloatingCaptions()
+    @State private var showKey = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "captions.bubble").font(.system(size: 18))
+                Text("Subtitles").font(.system(size: 16, weight: .semibold))
+                Spacer()
+                Button { captions.show() } label: {
+                    Label("Show subtitles", systemImage: "pip")
+                }.help("Open the floating bar. Closing it does not stop the session.")
+            }.padding(.horizontal, 16).padding(.vertical, 12)
+            Divider()
+            AudioCaptureView(capture: capture, configureKey: { showKey = true })
+        }
+        .frame(minWidth: 620, minHeight: 440)
+        .background(CompanionStyle.canvas)
+        .tint(CompanionStyle.accent)
+        .background(MainWindowRegistration(captions: captions))
+        .sheet(isPresented: $showKey) { APIKeyView() }
+        .onAppear { captions.stopAI = { [weak capture] in capture?.disconnectAI() } }
+        .onReceive(capture.rolling.$latestCaption) { captions.receive($0) }
+        .onReceive(capture.transcription.$sessionEndsAt) { captions.sessionEndsAt = $0 }
+        .onReceive(capture.transcription.$status) { captions.speechStatus = $0 }
+        .onReceive(capture.rolling.$status) { captions.englishStatus = $0 }
+        .onReceive(capture.rolling.$isEnabled) { captions.englishEnabled = $0 }
+        .onReceive(capture.translation.$status) { captions.translationStatus = $0 }
+        .onReceive(capture.transcription.$isConnected) { captions.aiActive = $0 || capture.transcription.isConnecting || capture.translation.isRequesting }
+        .onReceive(capture.transcription.$isConnecting) { captions.aiActive = $0 || capture.transcription.isConnected || capture.translation.isRequesting }
+        .onReceive(capture.translation.$isRequesting) { captions.aiActive = $0 || capture.transcription.isConnected || capture.transcription.isConnecting }
+    }
+
+}
+
+@main
+struct SubtitlesApp: App {
+    @NSApplicationDelegateAdaptor(AppLifecycle.self) private var lifecycle
+    var body: some Scene {
+        Window("Subtitles", id: "main") { SubtitlesView() }
+            .defaultSize(width: 720, height: 600)
+            .windowResizability(.contentMinSize)
+    }
+}
+
+@MainActor
+final class AppLifecycle: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}

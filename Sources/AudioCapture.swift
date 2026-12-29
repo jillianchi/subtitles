@@ -97,7 +97,7 @@ final class AudioCapture: ObservableObject {
     @Published var selectedPID: Int32 = 0
     @Published private(set) var isBusy = false
     @Published private(set) var isCapturing = false
-    @Published private(set) var status = "Load apps when you are ready to allow capture access."
+    @Published private(set) var status = "Refresh to choose an audio app."
     @Published private(set) var decibels = -60.0
     @Published private(set) var buffers = 0
     @Published private(set) var needsCapturePermission = false
@@ -288,31 +288,12 @@ final class AudioCapture: ObservableObject {
 @MainActor
 struct AudioCaptureView: View {
     @ObservedObject var capture: AudioCapture
+    let configureKey: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Picker("Audio source", selection: $capture.selectedPID) {
-                    Text("Choose an app").tag(Int32(0))
-                    ForEach(capture.applications, id: \.processID) { app in
-                        Text(app.applicationName).tag(app.processID)
-                    }
-                }.disabled(capture.isBusy || capture.isCapturing)
-                Button("Refresh apps", systemImage: "arrow.clockwise") { Task { await capture.loadApplications() } }
-                    .disabled(capture.isBusy || capture.isCapturing)
-            }
-            if capture.needsCapturePermission {
-                HStack {
-                    Button("Grant capture access…") { capture.requestCapturePermission() }
-                        .disabled(capture.requestedPermissionThisLaunch)
-                    Button("Open capture settings") { capture.openCaptureSettings() }
-                }
-            }
-            SpeechTestView(capture: capture, transcription: capture.transcription,
-                           translation: capture.translation, rolling: capture.rolling)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .padding(24)
+        SpeechTestView(capture: capture, transcription: capture.transcription,
+            translation: capture.translation, rolling: capture.rolling, configureKey: configureKey)
+            .padding(16)
     }
 }
 
@@ -322,61 +303,81 @@ struct SpeechTestView: View {
     @ObservedObject var transcription: RealtimeTranscription
     @ObservedObject var translation: TextTranslation
     @ObservedObject var rolling: RollingTranslation
+    let configureKey: () -> Void
     @State private var confirmUpload = false
-    @State private var showInspector = false
+    @State private var showDiagnostics = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Button(capture.isCapturing && !transcription.isConnected && !transcription.isConnecting
-                        ? "Start another session…" : "Start session…") { confirmUpload = true }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(capture.isBusy || transcription.isConnected || transcription.isConnecting || capture.selectedPID == 0)
-                    Button("Stop AI", systemImage: "stop.fill") { capture.disconnectAI() }
-                        .disabled(!transcription.isConnected && !transcription.isConnecting && !translation.isRequesting)
-                    Button("Stop capture") { Task { await capture.stop() } }
-                        .disabled(capture.isBusy || !capture.isCapturing)
-                    Spacer()
-                    Text(transcription.isConnected ? "LIVE · CHARGES APPLY" : (transcription.isConnecting ? "CONNECTING" : (translation.isRequesting ? "TRANSLATING" : "READY")))
-                        .font(.caption.bold()).foregroundStyle(transcription.isConnected ? .orange : .secondary)
-                }
-                HStack {
-                    Toggle("Automatic English", isOn: Binding(get: { rolling.isEnabled }, set: { rolling.setEnabled($0) }))
-                        .toggleStyle(.checkbox)
-                    Spacer()
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(transcription.sessionEndsAt.map {
-                            "\(max(0, Int(ceil($0.timeIntervalSince(context.date)))))s left · includes silence"
-                        } ?? "60-second session")
-                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Picker("Audio app", selection: $capture.selectedPID) {
+                    Text("Choose an app").tag(Int32(0))
+                    ForEach(capture.applications, id: \.processID) { app in
+                        Text(app.applicationName).tag(app.processID)
                     }
-                }.font(.callout)
-                Text(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    .frame(height: 32, alignment: .topLeading)
-                    .help(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
-                HStack(spacing: 8) {
-                    Label("Mandarin → English", systemImage: "character.bubble")
-                    Text("·")
-                    Text("History clears with each new session")
-                    Spacer()
-                    Button("Inspector", systemImage: "slider.horizontal.3") { showInspector = true }
-                }.font(.caption).foregroundStyle(.secondary).padding(.vertical, 6)
-            }.padding(16)
-                .background(CompanionStyle.surface, in: RoundedRectangle(cornerRadius: 14))
+                }.labelsHidden().accessibilityLabel("Audio app")
+                    .disabled(capture.isBusy || capture.isCapturing)
+                Button { Task { await capture.loadApplications() } } label: {
+                    Image(systemName: "arrow.clockwise")
+                }.help("Load or refresh audio apps")
+                    .accessibilityLabel("Refresh audio apps")
+                    .disabled(capture.isBusy || capture.isCapturing)
+                Button("Start") { confirmUpload = true }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(capture.isBusy || transcription.isConnected || transcription.isConnecting || capture.selectedPID == 0)
+                Button("Stop") {
+                    // Disconnect immediately, then stop local capture as well.
+                    capture.disconnectAI()
+                    Task { await capture.stop() }
+                }.disabled(capture.isBusy || (!capture.isCapturing && !transcription.isConnected && !transcription.isConnecting && !translation.isRequesting))
+                Menu {
+                    Button("API key…", action: configureKey)
+                        .disabled(transcription.isConnected || transcription.isConnecting || translation.isRequesting)
+                    Divider()
+                    Toggle("Translate automatically", isOn: Binding(get: { rolling.isEnabled }, set: { rolling.setEnabled($0) }))
+                    Toggle("Speaker labels (experimental)", isOn: $transcription.speakerLabels)
+                        .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
+                    Divider()
+                    Button("Diagnostics…") { showDiagnostics = true }
+                } label: { Image(systemName: "gearshape") }
+                    .menuStyle(.borderlessButton).fixedSize()
+                    .help("Settings").accessibilityLabel("Settings")
+            }.controlSize(.small)
+            if capture.needsCapturePermission {
+                HStack {
+                    Button("Allow audio capture…") { capture.requestCapturePermission() }
+                        .disabled(capture.requestedPermissionThisLaunch)
+                    Button("Open System Settings") { capture.openCaptureSettings() }
+                }.controlSize(.small)
+            }
+            HStack(spacing: 8) {
+                Circle().fill(transcription.isConnected ? Color.green : Color.secondary.opacity(0.4))
+                    .frame(width: 5, height: 5)
+                Text(transcription.isConnected ? "Listening · charges apply" : (transcription.isConnecting ? "Connecting…" : (translation.isRequesting ? "Translating…" : "Not listening")))
+                Spacer()
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(transcription.sessionEndsAt.map {
+                        "\(max(0, Int(ceil($0.timeIntervalSince(context.date)))))s remaining"
+                    } ?? "60-second limit")
+                        .monospacedDigit()
+                }
+            }.font(.system(size: 11)).foregroundStyle(.secondary)
+            Text(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
+                .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
             TranslationTestView(translation: translation, rolling: rolling, transcript: transcription.transcript)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .sheet(isPresented: $showInspector) {
+        .sheet(isPresented: $showDiagnostics) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Session inspector").font(.title2.bold())
+                        Text("Diagnostics").font(.headline)
                         Text("Audio, timing and model details").foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Done") { showInspector = false }.keyboardShortcut(.cancelAction)
+                    Button("Done") { showDiagnostics = false }.keyboardShortcut(.cancelAction)
                 }
                 Divider()
                 ScrollView {
@@ -431,7 +432,7 @@ struct SpeechTestView: View {
                         }
                     }.padding(4)
                 }
-                Text("Inspecting does not pause audio, the session timer or billing.")
+                Text("Opening this window does not pause the session or billing.")
                     .font(.caption).foregroundStyle(.secondary)
             }.padding(24).frame(width: 650, height: 640).tint(CompanionStyle.accent)
         }
@@ -449,7 +450,7 @@ struct SpeechTestView: View {
                 }
             }
         } message: {
-            Text("This sends live audio from the selected app (potentially all tabs) to OpenRouter and ElevenLabs using \(transcription.speakerLabels ? "Scribe v3 Live with experimental speaker labels" : "Scribe v2 Realtime without speaker labels"). Public metadata lists $0.22/session-hour for v3; check current rates and Activity. Speech charges apply by connection time, including silence; the test ends after 60 seconds. \(rolling.isEnabled ? "Automatic English is ON: text requests include up to 3 short pieces (latest speech plus older history), with at least \(String(format: "%.0f", RollingTranslationPolicy.interval)) s between starts and up to \(RollingTranslationPolicy.limit) attempts. This budget is higher than the previous 30 attempts so English can continue throughout the 60-second test. More attempts can increase text charges; this is an attempt limit, not a dollar cap. A batch can use more tokens than a single short piece. Draft revisions and changed speaker boundaries can cause additional translations. Text-token charges also apply." : "Automatic English is OFF; manual translation remains available.") Use public test audio. Nothing is recorded to disk by this app.")
+            Text("Audio from the selected app, potentially all its tabs, will be sent to OpenRouter and ElevenLabs for up to 60 seconds, including silence. \(rolling.isEnabled ? "Recognized text is also sent for English translation, with up to \(RollingTranslationPolicy.limit) requests. " : "Automatic translation is off. ")Speech and text charges apply; these limits are not a dollar cap. Use public test audio. No microphone or screen images are sent, and no recording is saved by Subtitles.")
         }
     }
 }

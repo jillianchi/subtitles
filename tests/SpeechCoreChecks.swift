@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 
 @main
 struct SpeechCoreChecks {
@@ -103,6 +104,63 @@ struct SpeechCoreChecks {
                 precondition(!(error.localizedDescription.contains("bad value")))
             }
         }
+
+        // Mock storage only: no real Keychain access, filesystem or credentials.
+        final class MemoryCredentials: CredentialStorage {
+            var value: Data?
+            var writes = 0
+            var reject = false
+            func read() throws -> Data? {
+                if reject { throw CredentialStorageError.unavailable }
+                return value
+            }
+            func write(_ data: Data) throws {
+                if reject { throw CredentialStorageError.unavailable }
+                writes += 1
+                value = data
+            }
+        }
+        let memory = MemoryCredentials()
+        do {
+            _ = try AppCredentials.load(using: memory)
+            preconditionFailure("Missing key accepted")
+        } catch { precondition(error is SpeechSetupError) }
+        try AppCredentials.save("fictional-key", using: memory)
+        let loadedKey = try AppCredentials.load(using: memory)
+        precondition(loadedKey == "fictional-key")
+        for bad in ["", "bad value", "key\nOPENROUTER_API_KEY=other", "密钥", String(repeating: "x", count: 4097)] {
+            do {
+                try AppCredentials.save(bad, using: memory)
+                preconditionFailure("Invalid key was stored")
+            } catch { precondition(error is SpeechSetupError) }
+        }
+        precondition(memory.writes == 1)
+        memory.reject = true
+        do {
+            _ = try AppCredentials.load(using: memory)
+            preconditionFailure("Storage denial ignored")
+        } catch { precondition(error is CredentialStorageError) }
+        do {
+            try AppCredentials.save("fictional-replacement", using: memory)
+            preconditionFailure("Storage write denial ignored")
+        } catch { precondition(error is CredentialStorageError) }
+        precondition(memory.writes == 1)
+        memory.reject = false
+        memory.value = Data([0xff])
+        do {
+            _ = try AppCredentials.load(using: memory)
+            preconditionFailure("Invalid stored bytes accepted")
+        } catch { precondition(error is SpeechSetupError) }
+        for screen in [CGRect(x: 0, y: 50, width: 1440, height: 820),
+                       CGRect(x: -1920, y: 0, width: 1920, height: 1080),
+                       CGRect(x: 0, y: 0, width: 500, height: 300)] {
+            let frame = SubtitleBarLayout.initialFrame(in: screen)
+            precondition(screen.contains(frame))
+            precondition(abs(frame.midX - screen.midX) < 0.01)
+            precondition(frame.minY < screen.midY)
+            precondition(frame.width <= 840)
+        }
+        print("Credential and subtitle-placement checks passed: mocked storage, rejected invalid keys, missing/denied access, and bottom placement across screen sizes. No real Keychain access.")
 
         var text = TranscriptText()
         try text.apply(type: "partial_transcript", text: "我们需要")

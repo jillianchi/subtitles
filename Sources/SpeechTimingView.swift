@@ -14,7 +14,7 @@ struct SpeechTimingView: View {
                 Spacer()
                 Button(copied ? "Copied" : "Copy timing summary") {
                     let summary = """
-                    Conversation Companion \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
+                    Subtitles \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")
                     Speech model requested: \(transcription.measuredModel ?? "none")
                     \(transcription.timing.summary(at: ProcessInfo.processInfo.systemUptime))
                     Last finished English request (including failures): \(SpeechTiming.seconds(translation.lastFinishedElapsedSeconds))

@@ -5,8 +5,8 @@ enum SpeechSetupError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .configuration: "Cannot read project .env. Run python3 configure_openrouter.py in live-translation on this Mac."
-        case .invalidKey: "Set exactly one valid OPENROUTER_API_KEY in .env. Do not share the key."
+        case .configuration: "Add your OpenRouter API key using the gear menu → API key."
+        case .invalidKey: "Enter a valid OpenRouter API key in Settings. Do not share the key."
         case .protocolError: "Unexpected realtime response. The alpha API may have changed."
         case .service(let message): message
         }
@@ -35,16 +35,9 @@ enum LocalSpeechConfiguration {
         if let environment = ProcessInfo.processInfo.environment["OPENROUTER_API_KEY"], !environment.isEmpty {
             return try key(in: "OPENROUTER_API_KEY=\(environment)")
         }
-        // build.sh puts this app at <project>/.build/Conversation Companion.app.
-        // Keep the key outside the app bundle; never copy it into a build or Git.
-        let path = Bundle.main.bundleURL.deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent(".env")
-        guard let values = try? path.resourceValues(forKeys: [.isSymbolicLinkKey, .fileSizeKey]),
-              values.isSymbolicLink != true, (values.fileSize ?? Int.max) < 65_536,
-              let text = try? String(contentsOf: path, encoding: .utf8) else {
-            throw SpeechSetupError.configuration
-        }
-        return try key(in: text)
+        // Native builds use Keychain, never a file in a protected project folder.
+        // CLI comparison/catalog tools keep their independent .env configuration.
+        return try AppCredentials.load()
     }
 }
 

@@ -1,3 +1,44 @@
+## Subtitles — v0.11.0
+
+User rejects oversized branding, preview/inspector prominence and repeated labels.
+Rename display name, executable and .app to Subtitles; preserve the original
+bundle identifier to avoid needlessly replacing identity. Main screen is compact
+source/refresh/Start/Stop/history, with settings behind a gear. Diagnostics remain
+an optional menu item. Remove preview code and page. Smaller English history text,
+no language-direction banner or promotional empty-state copy. Main Stop now
+explicitly disconnects AI and stops capture; overlay Stop AI retains its prior
+semantics. Confirmation still explains upload scope, providers and charges.
+
+Floating panel is 840x136 initially, dark and translucent, with one previous line,
+two current lines and an icon footer. Native resizing (420px minimum width), drag
+by background, per-frame autosave, first placement above Dock on pointer screen,
+and offscreen-restoration fallback. Long text is still an excerpt. No artificial
+reading interval, scrolling caption animation, model or pipeline changes.
+
+Native key loader now uses login Keychain (or explicitly supplied environment),
+never project .env. One-time local API-key dialog saves/replaces the key without
+reading it back or making requests. Existing Python tools keep .env. No automatic
+credential migration, folder enumeration or copied key. Mock backend regression
+covers missing/invalid/denied storage. No real Keychain access during development.
+This removes project-folder credential access, but exact historical folder popup
+was not independently observed. Capture/Keychain trust across changed ad-hoc
+builds still needs consistent Apple signing. Optional SUBTITLES_SIGNING_IDENTITY
+uses the supplied identity, remembers it under ignored .build after successful
+signing, and fails on error; never weaken designated signing
+requirements. --install explicitly copies the signed bundle to ~/Applications
+on the personal mini, not during managed-machine development. User isn't sure
+whether mini has an Apple certificate; provide read-only security find-identity
+command. OS reminders may remain even with consistent signing.
+
+Original geometric icon generated locally by Swift/AppKit at all standard sizes,
+packaged as PNG ICNS chunks and decode-checked before signing. No new packages,
+external images or fonts. System iconutil rejected the otherwise correctly sized
+iconset in the development environment; deterministic ICNS assembly avoids that
+converter. Native build and strict signature verification pass, along with Swift synthetic
+pipeline, mock-credential, placement checks and 14 Python tests. Plist, shell and
+whitespace validation pass. UI/Keychain/TCC/multi-monitor behavior still needs
+mini runtime review. No install, capture, inference or real credentials here.
+
 ## Workspace refresh — v0.10.0
 
 User prioritizes a presentable demo and daily-use UI. The main window now has a

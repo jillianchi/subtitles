@@ -4,8 +4,6 @@ import SwiftUI
 @MainActor
 final class FloatingCaptions: ObservableObject {
     @Published private(set) var presentation = SubtitlePresentation()
-    @Published private(set) var isPreview = false
-    @Published private(set) var previewEntries: [ConversationEntry] = []
     @Published var aiActive = false
     @Published var sessionEndsAt: Date?
     @Published var speechStatus = "No speech test running. Start a test from History."
@@ -14,7 +12,6 @@ final class FloatingCaptions: ObservableObject {
     @Published var englishEnabled = true
     private var panel: NSPanel?
     private weak var mainWindow: NSWindow?
-    private var previewTask: Task<Void, Never>?
     private var closeObserver: NSObjectProtocol?
     var stopAI: (() -> Void)?
 
@@ -30,17 +27,34 @@ final class FloatingCaptions: ObservableObject {
 
     func show() {
         if panel == nil {
-            let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 580, height: 300),
-                styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
-            window.title = "English captions"
+            let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 840, height: 136),
+                styleMask: [.titled, .closable, .resizable, .fullSizeContentView, .nonactivatingPanel],
+                backing: .buffered, defer: false)
+            window.title = "Subtitles"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                window.standardWindowButton(button)?.isHidden = true
+            }
             window.level = .floating
             window.isFloatingPanel = true
             window.hidesOnDeactivate = false
             window.isReleasedWhenClosed = false
+            window.isMovableByWindowBackground = true
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.hasShadow = true
+            window.contentMinSize = NSSize(width: 420, height: 126)
+            window.contentMaxSize = NSSize(width: 2000, height: 220)
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-            window.contentView = NSHostingView(rootView: FloatingCaptionView(captions: self))
-            window.center()
-            window.setFrameAutosaveName("FloatingEnglishCaptions")
+            window.contentView = SubtitleHostingView(rootView: FloatingCaptionView(captions: self))
+            let frameName = "Subtitles.Bar.v1"
+            let restored = window.setFrameUsingName(frameName)
+            if !restored || !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(window.frame) }) {
+                let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main
+                if let screen { window.setFrame(SubtitleBarLayout.initialFrame(in: screen.visibleFrame), display: false) }
+            }
+            window.setFrameAutosaveName(frameName)
             panel = window
         }
         panel?.orderFrontRegardless()
@@ -53,7 +67,6 @@ final class FloatingCaptions: ObservableObject {
     }
 
     func receive(_ entry: ConversationEntry?) {
-        guard !isPreview else { return }
         guard let entry else { presentation = SubtitlePresentation(); return }
         offer(entry)
     }
@@ -66,39 +79,8 @@ final class FloatingCaptions: ObservableObject {
         presentation.setHeld(!presentation.isHeld)
     }
 
-    func endPreview() {
-        previewTask?.cancel()
-        previewTask = nil
-        isPreview = false
-        presentation = SubtitlePresentation()
-    }
+    func hide() { panel?.orderOut(nil) }
 
-    func startPreview() {
-        endPreview()
-        isPreview = true
-        previewEntries = []
-        show()
-        previewTask = Task { [weak self] in
-            let samples = [
-                ("我们需要多区域部署。", "We need multi-region deployment.", "sample-1"),
-                ("我们目前不需要多区域部署。", "We do not need multi-region deployment right now.", "sample-1"),
-                ("先在新加坡部署。", "Let’s start with a deployment in Singapore.", "sample-2"),
-                ("以后再扩展到其他区域。", "We can expand to other regions later.", "sample-3"),
-                ("请确认数据保存在哪里。", "Please confirm where the data will be stored.", "sample-4")
-            ]
-            for (index, sample) in samples.enumerated() {
-                guard let self, !Task.isCancelled else { return }
-                let turn = ConversationTurn(id: sample.2, source: sample.0, speaker: nil,
-                    seconds: Double(index * 4), hasAudioTime: false, isProvisional: index < 2, awaitingSpeakers: false)
-                let entry = ConversationEntry(turn: turn, english: sample.1, translatedTurn: turn)
-                if let position = self.previewEntries.firstIndex(where: { $0.id == entry.id }) {
-                    self.previewEntries[position] = entry
-                } else { self.previewEntries.append(entry) }
-                self.offer(entry)
-                do { try await Task.sleep(for: .seconds(4)) } catch { return }
-            }
-        }
-    }
 }
 
 @MainActor
@@ -109,71 +91,75 @@ struct FloatingCaptionView: View {
     @State private var showSessionDetails = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        VStack(spacing: 6) {
+            Text(captions.presentation.current.flatMap { CaptionLayout.sections($0.text).dropLast().last }
+                 ?? CaptionLayout.sections(captions.presentation.previous).last ?? " ")
+                .font(.system(size: 14)).foregroundStyle(.white.opacity(0.66)).lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel("Previous subtitle")
+            Text(captions.presentation.current.map { CaptionLayout.sections($0.text).last ?? $0.text }
+                 ?? "Waiting for speech…")
+                .font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
+                .multilineTextAlignment(.center).lineSpacing(2).lineLimit(2)
+                .frame(maxWidth: .infinity).frame(height: 46)
+                .accessibilityLabel("Current subtitle; wording may change")
+            HStack(spacing: 14) {
                 Button { showSessionDetails = true } label: {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(sessionLabel(at: context.date))
-                            .font(.caption2.bold()).foregroundStyle(.secondary)
+                        Text(sessionLabel(at: context.date)).font(.system(size: 10)).monospacedDigit()
                     }
-                }.buttonStyle(.plain)
-                    .help("Session time and status. Pauses do not stop the 60-second timer.")
+                }.help("Session status. Silence and holding captions do not pause billing.")
                     .popover(isPresented: $showSessionDetails) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Speech and English status").font(.headline)
+                        VStack(alignment: .leading, spacing: 10) {
                             Text(captions.speechStatus)
                             Text(captions.englishStatus)
                             Text(captions.translationStatus)
-                            Text("The 60-second timer includes silence. If the test has ended, open History and choose Start another session. Restarting is explicit and may incur charges.")
-                            Button("Open History") { captions.showHistory() }
-                        }.padding(16).frame(width: 360).textSelection(.enabled)
+                            Text("The 60-second limit includes silence. Restart from the main window.")
+                        }.font(.callout).padding(16).frame(width: 340).textSelection(.enabled)
                     }
                 Spacer()
-                Text(!captions.isPreview && !captions.englishEnabled ? "ENGLISH OFF" : (captions.presentation.isHeld ? "DISPLAY HELD" : (captions.presentation.isRevision ? "Revised · may change" : "Excerpt · may change")))
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
-            Text(captions.presentation.current.flatMap { CaptionLayout.sections($0.text).dropLast().last }
-                 ?? CaptionLayout.sections(captions.presentation.previous).last ?? " ")
-                .font(.system(size: 20, weight: .medium)).lineSpacing(4).lineLimit(3)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                .frame(height: 88, alignment: .topLeading)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Previous English phrase")
-            Divider().opacity(0.35)
-            Text(captions.presentation.current.map { CaptionLayout.sections($0.text).last ?? $0.text }
-                 ?? "Waiting for translated speech…")
-                .font(.system(size: 20, weight: .medium)).lineSpacing(4).lineLimit(3)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                .frame(height: 88, alignment: .topLeading)
-                .accessibilityLabel("Current English phrase; may be incomplete or revised")
-            HStack {
-                Button("History", systemImage: "clock.arrow.circlepath") { captions.showHistory() }
-                Button("Full text", systemImage: "text.alignleft") {
-                    inspectedText = captions.presentation.current?.text ?? "No caption yet"
+                Button { captions.showHistory() } label: { Image(systemName: "clock.arrow.circlepath") }
+                    .help("Open history").accessibilityLabel("Open history")
+                Button {
+                    inspectedText = captions.presentation.current?.text ?? "No subtitle yet"
                     showFullText = true
-                }
-                .popover(isPresented: $showFullText) {
-                    ScrollView { Text(inspectedText).textSelection(.enabled).padding() }
-                        .frame(width: 460, height: 240)
-                }
-                Button(captions.presentation.isHeld ? "Resume" : "Hold", systemImage: captions.presentation.isHeld ? "play.fill" : "pause.fill") { captions.toggleHold() }
-                    .help("Holds only the display. Audio and AI charges continue. Resume jumps to the newest translation.")
-                Spacer()
-                Button(captions.isPreview ? "End preview" : "Stop AI") {
-                    if captions.isPreview { captions.endPreview() } else { captions.stopAI?() }
-                }.disabled(!captions.isPreview && !captions.aiActive)
-            }.controlSize(.small)
-        }.padding(16).frame(width: 580, height: 300).background(.regularMaterial).tint(CompanionStyle.accent)
+                } label: { Image(systemName: "text.alignleft") }
+                    .help("Read the full subtitle").accessibilityLabel("Read the full subtitle")
+                    .popover(isPresented: $showFullText) {
+                        ScrollView { Text(inspectedText).textSelection(.enabled).padding() }
+                            .frame(width: 420, height: 200)
+                    }
+                Button { captions.toggleHold() } label: {
+                    Image(systemName: captions.presentation.isHeld ? "play.fill" : "pause.fill")
+                }.help(captions.presentation.isHeld ? "Resume with the latest subtitle" : "Hold display; AI and charges continue")
+                    .accessibilityLabel(captions.presentation.isHeld ? "Resume subtitles" : "Hold subtitles")
+                Button { captions.stopAI?() } label: { Image(systemName: "stop.fill") }
+                    .disabled(!captions.aiActive).help("Stop AI").accessibilityLabel("Stop AI")
+                Button { captions.hide() } label: { Image(systemName: "xmark") }
+                    .help("Hide subtitles; session continues").accessibilityLabel("Hide subtitles")
+            }.font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).buttonStyle(.plain)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        .frame(minWidth: 420, maxWidth: .infinity, minHeight: 126, maxHeight: .infinity)
+        .background(Color(white: 0.07).opacity(0.92), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.12), lineWidth: 1))
+        .preferredColorScheme(.dark)
     }
 
     private func sessionLabel(at now: Date) -> String {
-        if captions.isPreview { return "LOCAL PREVIEW · NO API" }
         if let ends = captions.sessionEndsAt {
             let seconds = max(0, Int(ceil(ends.timeIntervalSince(now))))
-            return seconds > 0 ? "SPEECH LIVE · \(seconds)s LEFT · CHARGES APPLY" : "TEST ENDING"
+            let state = captions.presentation.isHeld ? "Held" : (captions.englishEnabled ? "Listening" : "English off")
+            return seconds > 0 ? "\(state) · \(seconds)s · charges apply" : "Ending…"
         }
-        return captions.aiActive ? "AI RUNNING · CHARGES APPLY" : "AI STOPPED · OPEN HISTORY TO START"
+        return captions.aiActive ? "AI running · charges apply" : "Stopped"
     }
+}
+
+// Allow background/text dragging without intercepting the SwiftUI buttons.
+@MainActor
+private final class SubtitleHostingView: NSHostingView<FloatingCaptionView> {
+    override var mouseDownCanMoveWindow: Bool { true }
 }
 
 struct MainWindowRegistration: NSViewRepresentable {

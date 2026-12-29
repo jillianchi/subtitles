@@ -41,7 +41,9 @@ final class TextTranslation: ObservableObject {
             prepared.httpBody = try TranslationWire.body(for: source)
             request = prepared
         } catch {
-            status = (error as? SpeechSetupError)?.localizedDescription ?? "Could not prepare the translation request."
+            status = (error as? SpeechSetupError)?.localizedDescription
+                ?? (error as? CredentialStorageError)?.localizedDescription
+                ?? "Could not prepare the translation request."
             completion?(false, nil)
             return
         }
