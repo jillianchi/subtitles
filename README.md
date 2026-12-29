@@ -69,6 +69,28 @@ English gloss is understandable without invented details. Either or both prompts
 may fail. This isolates a translation behaviour; it doesn't evaluate recognition,
 live caption stability, prior-conversation context or end-to-end delay.
 
+### Direct text test for the logs recognition error
+
+If the app recognizes 日志 (logs) as 日至, replaying audio still exercises speech
+recognition. To check the translator with the correct noun, use this ready-made
+case in Terminal on the personal mini; no app/capture/build is involved:
+
+```sh
+python3 compare_translation.py --case data-residency --provider Fireworks
+python3 compare_translation.py --case data-residency --provider Fireworks --send
+```
+
+First command is an offline preview. Second asks before up to two paid calls,
+using the same correct typed Mandarin with old/new prompts. Fireworks is the
+provider verified in the user's previous test; availability can change, and a
+rejection stops the comparison without fallback or retry. Review whether English
+explicitly says **logs** still go to the US, distinct from customer data, and
+retains the residency-confirmation requirement. Share BEFORE/AFTER terminal
+output. A correct result narrows this example toward the recognition path; it
+doesn't establish general translation accuracy. A wrong result means the text
+translation also needs work. This isn't a raw-vs-corrected ASR-input comparison.
+The default term-reference case and its two-request behaviour remain available.
+
 ## General translation instructions — v0.9.6
 
 The translation prompt now asks for idiomatic English, preserving relationships,

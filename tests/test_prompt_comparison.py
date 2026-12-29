@@ -21,11 +21,25 @@ class PromptComparisonTests(unittest.TestCase):
         self.assertFalse(before["reasoning"]["enabled"])
 
     def test_dry_run_and_decline_never_read_key_or_send(self):
-        for args in ([], ["--send"]):
+        for args in ([], ["--send"], ["--case", "data-residency"], ["--case", "data-residency", "--send"]):
             with patch.object(comparison, "load_key") as key, patch.object(comparison, "send_request") as send, patch("builtins.input", return_value="n"), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(comparison.main(args), 0)
                 key.assert_not_called()
                 send.assert_not_called()
+
+    def test_data_residency_case_keeps_logs_and_only_prompt_differs(self):
+        before, after = comparison.load_requests("Fireworks", "data-residency")
+        source = json.loads(before["messages"][1]["content"])["segments"][0]["mandarin"]
+        self.assertIn("但日志目前还会发送到美国", source)
+        self.assertNotIn("日至", source)
+        self.assertEqual(before["messages"][1], after["messages"][1])
+        before["messages"][0] = after["messages"][0]
+        self.assertEqual(before, after)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(comparison.main(["--case", "data-residency", "--provider", "Fireworks"]), 0)
+        self.assertIn("--case data-residency --send --provider Fireworks", output.getvalue())
+        self.assertIn("speech recognition is bypassed", output.getvalue())
 
     def test_two_calls_share_source_and_key_is_redacted(self):
         result = dict(model="example/model", provider="example", id="test", finish_reason="stop", cost=0.01, elapsed=0.1, error=None, text="fictional-secret-key 人工")

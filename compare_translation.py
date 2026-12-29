@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shlex
 import time
 import urllib.error
 import urllib.request
@@ -16,15 +17,29 @@ ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "fixtures" / "prompt_comparison"
 URL = "https://openrouter.ai/api/v1/chat/completions"
 MAX_BYTES = 1_048_576
+CASES = {
+    "term-reference": {
+        "mandarin": "AI 在中文里是人工智能。人工的意思是 manual。",
+        "review": "Is 人工 kept identifiable as the term being explained, without invented explanation?",
+    },
+    "data-residency": {
+        "mandarin": "客户：我们可以把客户数据保存在新加坡吗？工程师：可以，但日志目前还会发送到美国。我们需要先确认数据驻留要求。",
+        "review": "Does English explicitly say LOGS still go to the US, preserving the distinction from customer data and the need to confirm residency requirements?",
+    },
+}
 
 
-def load_requests(provider=None):
+def load_requests(provider=None, case="term-reference"):
     requests = [json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
                 for name in ("before", "after")]
     normalized = copy.deepcopy(requests[0])
     normalized["messages"][0]["content"] = requests[1]["messages"][0]["content"]
     if normalized != requests[1] or requests[0]["messages"][0]["content"] == requests[1]["messages"][0]["content"]:
         raise ValueError("Comparison fixtures must differ only in their system prompt.")
+    for request in requests:
+        source = json.loads(request["messages"][1]["content"])
+        source["segments"][0]["mandarin"] = CASES[case]["mandarin"]
+        request["messages"][1]["content"] = json.dumps(source, ensure_ascii=False)
     if provider:
         for request in requests:
             request["provider"].update(only=[provider], allow_fallbacks=False)
@@ -92,14 +107,16 @@ def main(argv=None):
     parser.add_argument("--send", action="store_true", help="Ask to send exactly two potentially paid text requests")
     parser.add_argument("--provider", help="Optional exact OpenRouter provider name/tag; no fallback for either call")
     parser.add_argument("--show-requests", action="store_true", help="Display both credential-free request payloads")
+    parser.add_argument("--case", choices=tuple(CASES), default="term-reference", help="Select the fixed Mandarin input (default: term-reference)")
     args = parser.parse_args(argv)
     try:
-        requests = load_requests(args.provider)
+        requests = load_requests(args.provider, args.case)
     except (OSError, ValueError, KeyError, TypeError):
         print("Could not validate comparison fixtures. Update the repository; no requests sent.")
         return 1
     source = json.loads(requests[0]["messages"][1]["content"])["segments"][0]["mandarin"]
     print("MANUAL PROMPT COMPARISON — no automatic grading")
+    print("Case: " + args.case + " — typed text goes directly to translation; speech recognition is bypassed")
     print("Mandarin: " + source)
     print("Model: " + requests[0]["model"])
     print("Before: original v0.9.5 instructions. After: general v0.9.6 instructions.")
@@ -110,7 +127,10 @@ def main(argv=None):
             print(label + " REQUEST\n" + json.dumps(request, ensure_ascii=False, indent=2))
     if not args.send:
         print("Offline preview only. No key read, audio captured or API request sent.")
-        print("On the personal test Mac: python3 compare_translation.py --send")
+        command = ["python3", "compare_translation.py", "--case", args.case, "--send"]
+        if args.provider:
+            command.extend(["--provider", args.provider])
+        print("On the personal test Mac: " + shlex.join(command))
         print("Optionally add --provider with an exact provider name/tag from Activity for a tighter comparison.")
         return 0
     print("This sends only the displayed Mandarin excerpt and the two prompts to OpenRouter/model providers.")
@@ -151,7 +171,7 @@ def main(argv=None):
         print("\nModel reports do not match the requested model. This does not isolate the prompt change.")
     if results[0]["provider"] != results[1]["provider"] or results[0]["provider"] == "not reported":
         print("\nProviders differ or were not reported. Provider effects are not controlled in this pair.")
-    print("\nReview: is 人工 kept identifiable as the term being explained, without invented explanation?")
+    print("\nReview: " + CASES[args.case]["review"])
     print("Both may fail or be equivalent. One pair is preliminary; output can vary even at temperature zero.")
     print("This is a short development excerpt. No automatic quality score is assigned.")
     return 0

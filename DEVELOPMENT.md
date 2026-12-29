@@ -11,6 +11,31 @@ capture -> rolling English captions**. A downloaded recording is not required.
 Captions should update during continuous speech, with provisional updates
 clearly distinguished from stabilized text.
 
+## Direct logs test after recognition error
+
+User ran initial term-reference pair with different providers, then pinned both
+to Fireworks: Before “Artificial means manual”, After retains 人工. Same requested
+model both, pinned pair elapsed2.24/3.18s cost0.00000675/0.00001208 USD. Target
+behaviour improved on this case; no overall accuracy or latency conclusion.
+Work-style test in native app lost 日志->日至 (user pasted exact recognized text),
+English substituted ambiguous “it”. Compared to intended supplied test, recognition
+lost the logs noun. Original spoken audio not independently checked. Another
+screenshot still shows audio-path result; previous instruction to test correct
+text lacked an executable case. Explain this clearly, don't ask to replay again.
+
+Add --case data-residency to existing manual comparison: replace source in both
+frozen prompt envelopes with correct typed Mandarin (includes 日志) and show
+case-specific review criterion. Same internal ID/schema/settings; before/after
+still differ only in prompt. Preview prints exact next send command, preserving
+case/provider. Optional provider Fireworks is user-verified from prior pair.
+No native app changes/version bump, no new model/provider, no ASR repair, no
+inference/dependencies on development machine. Existing confirmation/two-call/
+fail-stop/secret handling unchanged. Regression verifies correct noun, same
+source, prompt-only difference and no key/transport for preview or decline.
+Next mini: pull -> --case data-residency --provider Fireworks (preview) then --send,
+share terminal output. Translator receives typed logs word, bypassing speech.
+The ambiguous-input uncertainty test remains future work, not implied by this.
+
 ## Fixed-input manual comparison
 
 User's v0.9.6 screenshot still says “Artificial means manual”; check-in rendering
