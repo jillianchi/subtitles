@@ -1,6 +1,6 @@
 import Foundation
 
-struct TranslationSnapshot: Sendable {
+struct TranslationSnapshot: Sendable, Equatable {
     let source: String
     let isProvisional: Bool
     let wasClipped: Bool

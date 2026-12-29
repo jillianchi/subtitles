@@ -8,29 +8,38 @@ final class TextTranslation: ObservableObject {
     @Published private(set) var english = ""
     @Published private(set) var response: TranslationResponse?
     @Published private(set) var elapsedSeconds: Double?
-    @Published private(set) var status = "Translate a snapshot when you are ready. No automatic translation requests."
+    @Published private(set) var status = "Ready for English updates when speech starts, or a manual translation."
     private var task: Task<Void, Never>?
     private var session: URLSession?
     private var generation = UUID()
+    private let keyLoader: @MainActor () throws -> String
 
-    func translate(_ source: TranslationSnapshot) {
+    init(keyLoader: @escaping @MainActor () throws -> String = { try LocalSpeechConfiguration.loadKey() }) {
+        self.keyLoader = keyLoader
+    }
+
+    func translate(_ source: TranslationSnapshot, retainingPrevious: Bool = false,
+                   completion: (@MainActor (Bool, TranslationResponse?) -> Void)? = nil) {
         guard !isRequesting, !source.source.isEmpty else { return }
-        snapshot = source
-        english = ""
+        if !retainingPrevious {
+            snapshot = source
+            english = ""
+        }
         response = nil
         elapsedSeconds = nil
         let request: URLRequest
         do {
-            let key = try LocalSpeechConfiguration.loadKey()
+            let key = try keyLoader()
             var prepared = URLRequest(url: TranslationWire.url)
             prepared.httpMethod = "POST"
-            prepared.timeoutInterval = 30
+            prepared.timeoutInterval = retainingPrevious ? 8 : 30
             prepared.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
             prepared.setValue("application/json", forHTTPHeaderField: "Content-Type")
             prepared.httpBody = try TranslationWire.body(for: source)
             request = prepared
         } catch {
             status = (error as? SpeechSetupError)?.localizedDescription ?? "Could not prepare the translation request."
+            completion?(false, nil)
             return
         }
         generation = UUID()
@@ -38,7 +47,7 @@ final class TextTranslation: ObservableObject {
         let config = URLSessionConfiguration.ephemeral
         config.urlCredentialStorage = nil
         config.httpCookieStorage = nil
-        config.timeoutIntervalForResource = 30
+        config.timeoutIntervalForResource = retainingPrevious ? 8 : 30
         let transport = URLSession(configuration: config, delegate: NoRedirectSessionDelegate(), delegateQueue: nil)
         session = transport
         isRequesting = true
@@ -46,6 +55,8 @@ final class TextTranslation: ObservableObject {
         let started = Date()
         task = Task { [weak self] in
             defer { transport.finishTasksAndInvalidate() }
+            var succeeded = false
+            var reportedResponse: TranslationResponse?
             do {
                 let (data, metadata) = try await transport.data(for: request)
                 guard let self, self.generation == token, !Task.isCancelled else { return }
@@ -55,7 +66,10 @@ final class TextTranslation: ObservableObject {
                 let decoded = try TranslationWire.response(data)
                 // Keep reported usage even when completion is empty/truncated.
                 self.response = decoded
+                reportedResponse = decoded
                 self.english = try decoded.completedEnglish()
+                self.snapshot = source
+                succeeded = true
                 self.status = source.isProvisional
                     ? "Snapshot translated. Its Mandarin source was provisional, so this English is provisional too."
                     : "Snapshot translated. Provider-committed speech can still contain recognition errors."
@@ -63,11 +77,13 @@ final class TextTranslation: ObservableObject {
                 guard let self, self.generation == token else { return }
                 self.elapsedSeconds = Date().timeIntervalSince(started)
                 self.status = (error as? TranslationFailure)?.localizedDescription ?? TranslationFailure.network.localizedDescription
+                if !self.english.isEmpty { self.status += " Previous English remains visible with its original source snapshot." }
             }
             guard let self, self.generation == token else { return }
             self.isRequesting = false
             self.task = nil
             self.session = nil
+            completion?(succeeded, reportedResponse)
         }
     }
 
@@ -88,6 +104,6 @@ final class TextTranslation: ObservableObject {
         english = ""
         response = nil
         elapsedSeconds = nil
-        status = "Translate a snapshot when you are ready. No automatic translation requests."
+        status = "Ready for English updates when speech starts, or a manual translation."
     }
 }

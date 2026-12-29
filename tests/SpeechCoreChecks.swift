@@ -2,7 +2,7 @@ import Foundation
 
 @main
 struct SpeechCoreChecks {
-    static func main() throws {
+    @MainActor static func main() throws {
         // Exact encoding matters: Float32 bytes are not a valid PCM16 payload.
         let encoded = ScribeWire.pcm16([0, 1, -1, 0.5, -.infinity, .nan, 2])
         precondition(Array(encoded) == [0, 0, 255, 127, 0, 128, 0, 64, 0, 0, 0, 0, 255, 127])
@@ -75,6 +75,43 @@ struct SpeechCoreChecks {
             _ = try empty.completedEnglish()
             preconditionFailure("Empty translation accepted")
         } catch { }
-        print("Speech/translation core checks passed: PCM, protocol/config, partial revisions, bounded immutable snapshots, request controls and completion/cost handling. No audio capture or network.")
+        var rollingPolicy = RollingTranslationPolicy()
+        var speech = TranscriptText()
+        precondition(rollingPolicy.next(at: 0, requestInFlight: false) == nil)
+        try speech.apply(type: "partial_transcript", text: "我们需要")
+        rollingPolicy.update(speech)
+        precondition(rollingPolicy.next(at: 0, requestInFlight: false)?.source == "我们需要")
+        for index in 1...19 {
+            try speech.apply(type: "partial_transcript", text: "我们不需要\(index)")
+            rollingPolicy.update(speech)
+            precondition(rollingPolicy.next(at: Double(index) / 10, requestInFlight: false) == nil)
+        }
+        precondition(rollingPolicy.next(at: 2, requestInFlight: true) == nil)
+        precondition(rollingPolicy.next(at: 2, requestInFlight: false)?.source == "我们不需要19")
+        precondition(rollingPolicy.next(at: 4, requestInFlight: false) == nil) // unchanged input
+        // Repeated explicit retries cannot bypass the per-test attempt cap.
+        for index in 2..<RollingTranslationPolicy.limit {
+            rollingPolicy.allowExplicitRetry()
+            precondition(rollingPolicy.next(at: Double(index) * 2, requestInFlight: false) != nil)
+        }
+        rollingPolicy.allowExplicitRetry()
+        precondition(rollingPolicy.next(at: 200, requestInFlight: false) == nil)
+        precondition(rollingPolicy.attempts == RollingTranslationPolicy.limit)
+
+        // Simulate a local key failure without reading .env or creating a request.
+        let failingTranslator = TextTranslation(keyLoader: { throw SpeechSetupError.invalidKey })
+        let automatic = RollingTranslation(translator: failingTranslator)
+        automatic.update(speech)
+        precondition(automatic.attempts == 0) // launch/idle does not send anything
+        automatic.beginSession()
+        automatic.update(speech)
+        precondition(automatic.attempts == 1 && !automatic.isEnabled)
+        automatic.update(speech)
+        precondition(automatic.attempts == 1) // no failure retry loop
+        automatic.endSession()
+        automatic.setEnabled(true)
+        automatic.update(speech)
+        precondition(automatic.attempts == 1 && !automatic.isSourceActive)
+        print("Speech/translation checks passed, including latest-text scheduling during continuous updates, no overlap/repeated input, attempt limits, and failure/disconnect gating. No .env, audio capture or network used.")
     }
 }

@@ -3,33 +3,44 @@ import SwiftUI
 @MainActor
 struct TranslationTestView: View {
     @ObservedObject var translation: TextTranslation
+    @ObservedObject var rolling: RollingTranslation
     let transcript: TranscriptText
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Divider()
-            Text("ENGLISH TRANSLATION · MANUAL SNAPSHOT")
+            Text("ENGLISH TRANSLATION")
                 .font(.caption.weight(.semibold))
-            Text("Each click sends up to 800 recent Mandarin characters to OpenRouter and its text-model provider. Text-token charges apply. You can disconnect transcription first to stop its time-based billing.")
+            Toggle("Automatic English during speech", isOn: Binding(get: { rolling.isEnabled }, set: { rolling.setEnabled($0) }))
+                .toggleStyle(.checkbox)
+            Text("Changed Mandarin text is sent to OpenRouter and its text-model provider, at most once every two seconds, with one request in flight and up to 30 attempts per speech test. Text-token charges apply in addition to speech billing.")
                 .font(.caption).foregroundStyle(.secondary)
+            Text(rolling.status).font(.caption)
             HStack {
-                Button("Translate current text") {
-                    translation.translate(TranslationSnapshot(transcript: transcript))
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(translation.isRequesting || TranslationSnapshot(transcript: transcript).source.isEmpty)
-                Button("Cancel translation") { translation.cancel() }
-                    .disabled(!translation.isRequesting)
+                Text("Automatic attempts: \(rolling.attempts)/30")
+                Text(String(format: "Reported text cost: $%.8f", rolling.reportedCost))
                 if translation.isRequesting { ProgressView().controlSize(.small) }
+            }
+            .font(.caption).monospacedDigit()
+            if rolling.unreportedAttempts > 0 {
+                Text("\(rolling.unreportedAttempts) attempts have no reported cost. The sum above excludes these, manual requests and speech charges; check Activity.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Text(translation.status).font(.caption).textSelection(.enabled)
             ScrollView {
-                Text(translation.english.isEmpty ? "English for the chosen snapshot will appear here." : translation.english)
+                Text(translation.english.isEmpty ? "English will appear as Mandarin speech arrives when automatic mode is enabled." : translation.english)
                     .font(.title3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
             }
             .frame(height: 130)
+            if let snapshot = translation.snapshot,
+               snapshot != TranslationSnapshot(transcript: transcript), !translation.english.isEmpty {
+                Text(rolling.isSourceActive && rolling.isEnabled
+                     ? "Newer Mandarin is available. English reflects an earlier snapshot while the next update is processed."
+                     : "English reflects an earlier snapshot of the Mandarin. Automatic updates are stopped; manual controls can translate the latest text.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if let snapshot = translation.snapshot {
                 Text(snapshot.isProvisional ? "PROVISIONAL SOURCE → PROVISIONAL TRANSLATION" : "PROVIDER-COMMITTED SOURCE · ACCURACY UNVERIFIED")
                     .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
@@ -68,7 +79,20 @@ struct TranslationTestView: View {
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }
-            Text("This English matches the snapshot shown above, not subsequent speech. It does not update automatically and may contain recognition or translation errors.")
+            DisclosureGroup("Manual snapshot controls") {
+                HStack {
+                    Button("Translate current text") { translation.translate(TranslationSnapshot(transcript: transcript)) }
+                        .disabled(translation.isRequesting || (rolling.isEnabled && rolling.isSourceActive) || TranslationSnapshot(transcript: transcript).source.isEmpty)
+                    Button("Cancel translation") {
+                        if rolling.isEnabled && rolling.isSourceActive { rolling.setEnabled(false) }
+                        translation.cancel()
+                    }
+                    .disabled(!translation.isRequesting)
+                }
+                Text("Turn automatic mode off to make a single manual request. Each click sends up to 800 characters and may incur token charges.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Text("English matches the source snapshot shown above and can lag behind new speech. Provisional words may be revised; recognition and translation can both make mistakes.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

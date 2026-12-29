@@ -89,8 +89,9 @@ final class AudioMeterOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unche
 
 @MainActor
 final class AudioCapture: ObservableObject {
-    let transcription = RealtimeTranscription()
-    let translation = TextTranslation()
+    let transcription: RealtimeTranscription
+    let translation: TextTranslation
+    let rolling: RollingTranslation
     @Published private(set) var applications: [SCRunningApplication] = []
     @Published var selectedPID: Int32 = 0
     @Published private(set) var isBusy = false
@@ -103,6 +104,18 @@ final class AudioCapture: ObservableObject {
     private var stream: SCStream?
     private var output: AudioMeterOutput?
     private var session = UUID()
+
+    init() {
+        let text = TextTranslation()
+        let automatic = RollingTranslation(translator: text)
+        let speech = RealtimeTranscription()
+        translation = text
+        rolling = automatic
+        transcription = speech
+        speech.onSessionStarted = { [weak automatic] in automatic?.beginSession() }
+        speech.onTranscriptChanged = { [weak automatic] text in automatic?.update(text) }
+        speech.onSessionStopped = { [weak automatic] in automatic?.endSession() }
+    }
 
     private func hasCapturePermission() -> Bool {
         let allowed = CGPreflightScreenCaptureAccess()
@@ -278,8 +291,8 @@ struct AudioCaptureView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Browser audio → Mandarin text").font(.title2.bold())
-                Text("Open a public Mandarin YouTube video on this same Mac, load apps and select its browser. Start transcription, then translate a snapshot of its text. Automatic rolling English updates come later.")
+                Text("Browser audio → English captions").font(.title2.bold())
+                Text("Open a public Mandarin YouTube video on this same Mac, load apps and select its browser. Start transcription; automatic English updates during speech when enabled below.")
                     .foregroundStyle(.secondary)
                 HStack {
                     Button("Load / refresh apps") { Task { await capture.loadApplications() } }
@@ -310,7 +323,7 @@ struct AudioCaptureView: View {
                         .accessibilityLabel("Audio level")
                     Text("\(capture.buffers) audio buffers received").font(.caption).monospacedDigit()
                     Text(capture.status).font(.callout).textSelection(.enabled)
-                        .frame(minHeight: 65, alignment: .topLeading)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
                 .padding(20)
                 .background(.background, in: RoundedRectangle(cornerRadius: 12))
@@ -322,7 +335,7 @@ struct AudioCaptureView: View {
                         .disabled(capture.isBusy || !capture.isCapturing)
                     if capture.isBusy { ProgressView().controlSize(.small) }
                 }
-                SpeechTestView(capture: capture, transcription: capture.transcription, translation: capture.translation)
+                SpeechTestView(capture: capture, transcription: capture.transcription, translation: capture.translation, rolling: capture.rolling)
                 Text("Capture covers the selected app, potentially all tabs/windows. No microphone, screen image output or recording to disk. The meter stays local; transcription uploads audio, and Translate current text sends a text snapshot to OpenRouter and its providers.")
                     .font(.caption).foregroundStyle(.secondary)
                 Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown")")
@@ -339,6 +352,7 @@ struct SpeechTestView: View {
     @ObservedObject var capture: AudioCapture
     @ObservedObject var transcription: RealtimeTranscription
     @ObservedObject var translation: TextTranslation
+    @ObservedObject var rolling: RollingTranslation
     @State private var confirmUpload = false
 
     var body: some View {
@@ -359,34 +373,36 @@ struct SpeechTestView: View {
                     .foregroundStyle(transcription.isConnected ? .orange : .secondary)
             }
             Text(transcription.status).font(.caption).textSelection(.enabled)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    if !transcription.transcript.committed.isEmpty {
-                        Text(transcription.transcript.committed).textSelection(.enabled)
+            TranslationTestView(translation: translation, rolling: rolling, transcript: transcription.transcript)
+            DisclosureGroup("Live Mandarin transcript and audio counters") {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if !transcription.transcript.committed.isEmpty {
+                            Text(transcription.transcript.committed).textSelection(.enabled)
+                        }
+                        if !transcription.transcript.partial.isEmpty {
+                            Text(transcription.transcript.partial).foregroundStyle(.secondary).textSelection(.enabled)
+                            Text("Provisional · can change; stopping does not finalize it")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        if transcription.transcript.committed.isEmpty && transcription.transcript.partial.isEmpty {
+                            Text("Mandarin words will appear here as speech arrives.")
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    if !transcription.transcript.partial.isEmpty {
-                        Text(transcription.transcript.partial).foregroundStyle(.secondary).textSelection(.enabled)
-                        Text("Provisional · can change; stopping does not finalize it")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    if transcription.transcript.committed.isEmpty && transcription.transcript.partial.isEmpty {
-                        Text("Mandarin words will appear here. Translate current text below sends one snapshot for English translation.")
-                            .foregroundStyle(.secondary)
-                    }
+                    .font(.title3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .font(.title3)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 140)
+                Text("Audio chunks sent: \(transcription.chunksSent) · Partial changes: \(transcription.transcript.partialUpdates) · Committed segments: \(transcription.transcript.committedSegments)")
+                    .font(.caption).monospacedDigit()
             }
-            .frame(height: 140)
-            Text("Audio chunks sent: \(transcription.chunksSent) · Partial changes: \(transcription.transcript.partialUpdates) · Committed segments: \(transcription.transcript.committedSegments)")
-                .font(.caption).monospacedDigit()
-            TranslationTestView(translation: translation, transcript: transcription.transcript)
         }
         .alert("Send public browser audio?", isPresented: $confirmUpload) {
             Button("Cancel", role: .cancel) {}
             Button("Send audio & start") { Task { await capture.start(transcribe: true) } }
         } message: {
-            Text("This sends live audio from the selected app (potentially all its tabs) to OpenRouter and ElevenLabs using your local key. Charges apply by connection time, including silence. The connection automatically closes after 60 seconds. Use public test audio. Nothing is recorded to disk by this app.")
+            Text("This sends live audio from the selected app (potentially all tabs) to OpenRouter and ElevenLabs. Speech charges apply by connection time, including silence; the test ends after 60 seconds. \(rolling.isEnabled ? "Automatic English is ON: changed text is also sent to a text-model provider, at most once every two seconds and up to 30 attempts. Text-token charges also apply." : "Automatic English is OFF; manual translation remains available.") Use public test audio. Nothing is recorded to disk by this app.")
         }
     }
 }

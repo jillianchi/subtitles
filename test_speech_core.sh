@@ -8,6 +8,10 @@ xcrun swiftc -parse-as-library -swift-version 6 \
   -module-cache-path "$build_dir/module-cache" \
   "$translator_dir/Sources/SpeechProtocol.swift" \
   "$translator_dir/Sources/TranslationProtocol.swift" \
+  "$translator_dir/Sources/RollingTranslationPolicy.swift" \
+  "$translator_dir/Sources/RollingTranslation.swift" \
+  "$translator_dir/Sources/TextTranslation.swift" \
+  "$translator_dir/Sources/RealtimeTranscription.swift" \
   "$translator_dir/tests/SpeechCoreChecks.swift" \
   -o "$build_dir/speech-core-checks"
 "$build_dir/speech-core-checks"

@@ -16,10 +16,13 @@ clearly distinguished from stabilized text.
 The user built and opened the text simulation on the personal test Mac.
 The user verified selected-application audio and live Mandarin transcription,
 with a slight unmeasured lag. It uses OpenRouter's realtime alpha and Scribe v2
-Realtime, with a 60-second speech test cap. The next version adds a manual
-English translation button using the earlier Nemotron model as a baseline.
-One click sends a bounded snapshot and displays reported usage and request time;
-English is not yet automatically updated. The meter alone stays local;
+Realtime, with a 60-second speech test cap. The user reported the manual English
+button in version 0.4 did not flow; version 0.5 connects it to incoming speech
+using the earlier Nemotron model as a baseline. It keeps the latest pending
+snapshot, starts at most one request every two seconds, permits one in flight
+and caps auto attempts at 30 per speech test. Reported cost and missing-cost
+counts are shown. Previous English stays visible with its source while updating;
+Mandarin details are collapsed so English is primary. The meter alone stays local;
 transcription and translation have explicit actions/data/cost notices. There is no
 microphone input, screen image output or recording to disk. The separate text
 tab remains an authored simulation, unrelated to the real audio.
@@ -66,12 +69,13 @@ session without sharing secrets or private meeting content.
 
 ## Next technical steps
 
-1. Test manual English translation on the personal mini using a snapshot of
-   public Mandarin speech. Examine exact source, English, cost and request time.
+1. Test automatic English on the personal mini with continuous public Mandarin
+   speech. Check updates without pauses/clicks, source/result lag, cost counters
+   and that disconnect stops attempts.
 2. Evaluate both recognition and translation failures using known references,
    especially negations, numbers, technical vocabulary and incomplete speech.
-3. Design automatic rolling translation after examining the manual result:
-   throttle calls, handle revisions/stale results and bound cost/latency.
+3. Improve rolling translation after examining the result: measure latency,
+   evaluate revisions/negations and compare models against labelled references.
 4. Measure phrase-to-caption delay, revisions,
    negations, technical vocabulary and continuity without speaker pauses.
 5. Add a small repeatable quality evaluation with bilingual review.

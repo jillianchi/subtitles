@@ -14,6 +14,9 @@ final class NoRedirectSessionDelegate: NSObject, URLSessionTaskDelegate {
 
 @MainActor
 final class RealtimeTranscription: ObservableObject {
+    var onSessionStarted: (@MainActor () -> Void)?
+    var onTranscriptChanged: (@MainActor (TranscriptText) -> Void)?
+    var onSessionStopped: (@MainActor () -> Void)?
     @Published private(set) var isConnected = false
     @Published private(set) var isConnecting = false
     @Published private(set) var transcript = TranscriptText()
@@ -61,6 +64,7 @@ final class RealtimeTranscription: ObservableObject {
             deadline?.cancel()
             isConnecting = false
             isConnected = true
+            onSessionStarted?()
             status = "Connected. Waiting for captured browser audio and Mandarin words."
             deadline = Task { [weak self] in
                 do { try await Task.sleep(for: .seconds(60)) } catch { return }
@@ -75,6 +79,7 @@ final class RealtimeTranscription: ObservableObject {
                         switch event.type {
                         case "partial_transcript", "committed_transcript", "committed_transcript_with_timestamps":
                             try self.transcript.apply(type: event.type, text: event.text)
+                            self.onTranscriptChanged?(self.transcript)
                             self.status = "Receiving Mandarin text. Provisional words can change as speech continues."
                         default:
                             throw SpeechSetupError.service(ScribeWire.safeFailure(event.type))
@@ -132,6 +137,7 @@ final class RealtimeTranscription: ObservableObject {
     }
 
     func stop(message: String = "Disconnected. Any unfinished text remains provisional.") {
+        onSessionStopped?()
         generation = UUID()
         deadline?.cancel()
         receiver?.cancel()
