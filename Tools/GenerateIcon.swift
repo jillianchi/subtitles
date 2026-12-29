@@ -20,17 +20,17 @@ for (points, scale, type) in [(16, 1, "icp4"), (16, 2, "ic11"), (32, 1, "icp5"),
         context.fillPath()
     }
     rounded(CGRect(x: 96, y: 96, width: 832, height: 832), radius: 186,
-            color: CGColor(gray: 0.07, alpha: 1))
-    context.setStrokeColor(CGColor(gray: 0.97, alpha: 1))
+            color: CGColor(gray: 1, alpha: 1))
+    let ink = CGColor(gray: 0.07, alpha: 1)
+    context.setStrokeColor(ink)
     context.setLineWidth(26)
     context.addPath(CGPath(roundedRect: CGRect(x: 238, y: 302, width: 548, height: 420),
                            cornerWidth: 58, cornerHeight: 58, transform: nil))
     context.strokePath()
-    let white = CGColor(gray: 0.97, alpha: 1)
-    rounded(CGRect(x: 312, y: 494, width: 270, height: 38), radius: 12, color: white)
-    rounded(CGRect(x: 606, y: 494, width: 106, height: 38), radius: 12, color: white)
-    rounded(CGRect(x: 312, y: 404, width: 130, height: 38), radius: 12, color: white)
-    rounded(CGRect(x: 466, y: 404, width: 246, height: 38), radius: 12, color: white)
+    rounded(CGRect(x: 312, y: 494, width: 270, height: 38), radius: 12, color: ink)
+    rounded(CGRect(x: 606, y: 494, width: 106, height: 38), radius: 12, color: ink)
+    rounded(CGRect(x: 312, y: 404, width: 130, height: 38), radius: 12, color: ink)
+    rounded(CGRect(x: 466, y: 404, width: 246, height: 38), radius: 12, color: ink)
     guard let image = context.makeImage(), let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
         fatalError("Cannot encode icon")
     }

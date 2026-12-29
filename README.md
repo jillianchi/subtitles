@@ -1,7 +1,7 @@
 # Subtitles
 
 A small macOS app for following speech in English. Select the app
-playing audio, start a session, and open a floating subtitle bar. Version 0.12.9.
+playing audio, start a session, and open a floating subtitle bar. Version 0.12.10.
 Requires macOS 14 or later and compatible Apple developer tools.
 
 ## Build and open
@@ -83,7 +83,7 @@ establish a speaker change. Scroll back in history to read a stable snapshot;
 **Jump to live** resumes following. History is in memory and clears on a new
 session. This version removes the authored preview page.
 
-The Dock icon uses a white subtitle mark on charcoal to match the app. Quit the
+The Dock icon uses a dark charcoal subtitle mark on a white background. Quit the
 old version before installing. If a pinned Dock shortcut still shows the old
 color, remove that shortcut and drag the updated app from Applications back
 into the Dock.

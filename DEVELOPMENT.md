@@ -1,3 +1,11 @@
+## White Dock icon with charcoal lines — v0.12.10
+
+User clarified icon polarity: white tile, dark charcoal outline and subtitle
+marks. Invert the vector generator palette at all icon sizes; keep geometry and
+transparent outer margins. No main-window theme, floating UI or model changes.
+Build validates ICNS decoding and bundle signature. Review on the mini after
+quitting/reinstalling; re-add a stale pinned Dock shortcut only if needed.
+
 ## Minimal floating menu and monochrome Dock icon — v0.12.9
 
 Keep History and Stop AI visible; overflow contains only Fit to screen width
