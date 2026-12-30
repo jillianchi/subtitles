@@ -1,3 +1,17 @@
+## Fewer capture app-list queries — v0.13.2
+
+Remove app discovery on every window activation and immediately after a capture
+permission grant. Keep initial discovery and refresh whenever the app picker
+opens; Start still validates the selected source. Returning from System Settings
+or a system dialog no longer triggers another discovery automatically. The
+explicit permission request remains limited to once per launch. Clarify that
+macOS can still show its own access reminders.
+
+The reported dialog has not been identified, so repeated prompts are not proven
+to come from discovery. Ad-hoc rebuilds can change authorization, and per-request
+Keychain access remains a separate possibility. No permission resets or signing
+changes; no live capture or credential access used for verification.
+
 ## One full-session Stop action — v0.13.1
 
 The floating Stop AI previously disconnected model transports but left local

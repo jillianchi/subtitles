@@ -134,9 +134,8 @@ final class AudioCapture: ObservableObject {
         requestedPermissionThisLaunch = true
         needsCapturePermission = !CGRequestScreenCaptureAccess()
         status = needsCapturePermission
-            ? "Permission requested once. Check System Settings → Privacy & Security → Screen & System Audio Recording, then quit/reopen this app. Opening the app picker will not request permission again."
+            ? "Permission requested once. Check System Settings → Privacy & Security → Screen & System Audio Recording, then quit/reopen this app. Subtitles will not explicitly request permission again this launch; macOS may still show its own access reminders."
             : "Capture permission granted. Open the app picker to choose your audio source."
-        if !needsCapturePermission { Task { await loadApplications() } }
     }
 
     func openCaptureSettings() {
@@ -440,9 +439,6 @@ struct SpeechTestView: View {
         }
         .onChange(of: sourceLanguage) { _, value in
             transcription.sourceLanguage = SpeechSourceLanguage(rawValue: value) ?? .automatic
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await capture.loadApplications() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .subtitlesDiagnostics)) { _ in
             showDiagnostics = true

@@ -61,6 +61,10 @@ directory, then copies to `~/Applications/Subtitles.app` with `--install`. It
 removes only FinderInfo/ResourceFork metadata from generated bundles, preserves
 quarantine, and verifies the signature. No key is bundled.
 
+The app list refreshes on launch and when its picker opens, not on every window
+activation. Explicit capture permission is requested at most once per launch.
+macOS may still show access reminders.
+
 Default signing is ad-hoc, so rebuilds can trigger capture or Keychain prompts.
 To use an existing signing identity:
 
