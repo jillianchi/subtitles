@@ -20,7 +20,7 @@ def load_key(path: Path, environment: dict[str, str]) -> str:
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
         except OSError:
-            raise ValueError("Cannot read .env. Run python3 configure_openrouter.py first.") from None
+            raise ValueError("Cannot read .env. Run python3 Tools/configure_openrouter.py from the repository root first.") from None
         values = []
         for line in lines:
             name, separator, value = line.strip().partition("=")

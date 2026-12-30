@@ -4,7 +4,7 @@ Live English subtitles for audio playing in other Mac apps. A Swift macOS client
 using ScreenCaptureKit for capture and OpenRouter for speech recognition and
 translation.
 
-**v0.13.1 · Working prototype, tested with public audio on a Mac mini.**
+**Working prototype · Tested with public audio on macOS.**
 
 ## What works
 
@@ -89,6 +89,8 @@ bash build.sh --install
 open "$HOME/Applications/Subtitles.app"
 ```
 
+Python and a `.env` file are not required to build or run the app.
+
 Save your key under **gear → API key…**, select an audio source, grant capture
 permission, then click **Start** and **Show subtitles**. If recognition uses the
 wrong language, stop and set **gear → Source language** explicitly before restarting.
@@ -105,3 +107,5 @@ model/provider and data-processing path.
 - [Architecture, specs and request sequence](docs/ARCHITECTURE.md)
 - [Engineering iterations, evaluation and cost](docs/ENGINEERING.md)
 - [Setup, controls, signing and offline checks](docs/SETUP.md)
+
+- [Optional Python utilities: catalog checks and prompt comparisons](Tools/README.md)

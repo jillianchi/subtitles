@@ -1,3 +1,14 @@
+## Separate optional Python utilities from native app setup
+
+Move catalog checks, prompt comparison, credential setup and .env.example into
+Tools/, reusing the existing build-tools directory. Document Python 3.10+, offline
+preview, explicit paid comparisons and independent Tools/.env credentials there.
+Update fixture paths, test imports, CLI guidance and current documentation links.
+Do not relocate/read existing real .env files; native Keychain behavior is unchanged.
+Root-level legacy .env is no longer a Python-tool input; configure Tools/.env if
+needed. Main app setup now explicitly requires neither Python nor .env. No app
+binary or version change; installed Dock copy does not need rebuilding for this.
+
 ## Remove obsolete caption controls and prototype naming — v0.13.3
 
 Remove the unused hold/resume path from SubtitlePresentation, including pending

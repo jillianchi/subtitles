@@ -13,7 +13,8 @@ import urllib.request
 
 from check_realtime import NoRedirects, load_key
 
-ROOT = Path(__file__).resolve().parent
+TOOLS = Path(__file__).resolve().parent
+ROOT = TOOLS.parent
 FIXTURES = ROOT / "fixtures" / "prompt_comparison"
 URL = "https://openrouter.ai/api/v1/chat/completions"
 MAX_BYTES = 1_048_576
@@ -127,10 +128,10 @@ def main(argv=None):
             print(label + " REQUEST\n" + json.dumps(request, ensure_ascii=False, indent=2))
     if not args.send:
         print("Offline preview only. No key read, audio captured or API request sent.")
-        command = ["python3", "compare_translation.py", "--case", args.case, "--send"]
+        command = ["python3", "Tools/compare_translation.py", "--case", args.case, "--send"]
         if args.provider:
             command.extend(["--provider", args.provider])
-        print("On the personal test Mac: " + shlex.join(command))
+        print("To send: " + shlex.join(command))
         print("Optionally add --provider with an exact provider name/tag from Activity for a tighter comparison.")
         return 0
     print("This sends only the displayed Mandarin excerpt and the two prompts to OpenRouter/model providers.")
@@ -140,12 +141,12 @@ def main(argv=None):
         if input("Send these two requests? [y/N]: ").strip().lower() != "y":
             print("Cancelled. No key read or request sent.")
             return 0
-        key = load_key(ROOT / ".env", dict(os.environ))
+        key = load_key(TOOLS / ".env", dict(os.environ))
     except (EOFError, KeyboardInterrupt):
         print("\nCancelled.")
         return 0
     except (OSError, ValueError, UnicodeError):
-        print("Cannot load the local key. Check .env on this personal Mac; do not share it.")
+        print("Cannot load the local key. Check Tools/.env locally; do not share it.")
         return 1
     results = []
     for label, request in zip(("BEFORE", "AFTER"), requests):

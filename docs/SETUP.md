@@ -17,11 +17,12 @@ bash build.sh --install
 open "$HOME/Applications/Subtitles.app"
 ```
 
+Python and `.env` are not needed for the native app.
+
 In the gear menu, choose **API key…** and save your key to login Keychain. Select
 the application playing audio, grant capture access if requested, then click
-**Start** and **Show subtitles**. The source list refreshes automatically on launch,
-when returning to the app, and when opening the picker. It shows a shortlist of
-running browsers, meeting apps and media players, rather than detecting audio activity.
+**Start** and **Show subtitles**. The source list refreshes automatically on launch
+and when opening the picker. It shows a shortlist of running browsers, meeting apps and media players, rather than detecting audio activity.
 
 Drag the subtitle text area to move the floating bar; resize its edges to adjust its size and text.
 History opens the main window. Its **…** menu contains Fit to screen width and
@@ -83,11 +84,11 @@ Offline checks require no key, capture, model inference or real Keychain access:
 
 ```sh
 bash test_speech_core.sh
-python3 -m unittest discover -s tests -v
 ```
 
 They cover synthetic transcript events, batch IDs and response validation,
 request pacing, bounded state, failure responses, caption layout,
-mocked credentials, catalog checks and comparison-tool transport. Compilation
+and mocked credentials. Optional Python utilities have their own
+[setup and offline checks](../Tools/README.md). Compilation
 and signature checks do not replace live review of macOS permissions, readability,
 recognition quality or meeting-length operation.

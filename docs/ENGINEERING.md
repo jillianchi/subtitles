@@ -82,14 +82,14 @@ The manual comparison tool uses frozen before/after prompts and fixed input.
 It previews without reading a key or sending a request:
 
 ```sh
-python3 compare_translation.py
-python3 compare_translation.py --case data-residency --provider Fireworks
+python3 Tools/compare_translation.py
+python3 Tools/compare_translation.py --case data-residency --provider Fireworks
 ```
 
 Add `--send` to confirm up to two sequential paid requests. These CLI tools use
-their own local `.env` (`python3 configure_openrouter.py`), independently of the
+their own local `Tools/.env` (`python3 Tools/configure_openrouter.py`), independently of the
 native app's Keychain entry. Provider pinning applies to this comparison, not to
-normal app traffic.
+normal app traffic. See [utility setup](../Tools/README.md).
 
 The comparison reports text, model/provider, request ID, finish reason, elapsed
 time and reported cost. The targeted term example showed the revised prompt

@@ -15,5 +15,6 @@ identifiable as the Chinese term being explained, instead of claiming the Englis
 word “artificial” means “manual”. Natural equivalent wording is acceptable.
 This targeted development example is not an independent test set.
 
-Run compare_translation.py for a no-network preview, then --send on the personal
-test Mac for two explicitly confirmed paid requests. No audio is sent.
+From the repository root, run `python3 Tools/compare_translation.py` for a
+no-network preview. Add `--send` for two explicitly confirmed paid requests.
+No audio is sent. See [utility setup](../../Tools/README.md).

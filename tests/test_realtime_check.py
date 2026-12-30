@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 import urllib.error
 
-spec = importlib.util.spec_from_file_location("check_realtime", Path(__file__).resolve().parents[1] / "check_realtime.py")
+spec = importlib.util.spec_from_file_location("check_realtime", Path(__file__).resolve().parents[1] / "Tools" / "check_realtime.py")
 check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check)
 
