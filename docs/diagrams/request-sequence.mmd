@@ -1,0 +1,32 @@
+sequenceDiagram
+    actor User
+    participant App as Native client
+    participant OS as ScreenCaptureKit
+    participant Speech as OpenRouter / Scribe
+    participant Text as OpenRouter / translation model
+    User->>App: Select source and Start
+    App->>App: Check capture permission and load local key
+    App->>OS: Revalidate selected application and display
+    App->>Speech: Authenticate WebSocket
+    Speech-->>App: session_started
+    App->>OS: Start selected-app audio capture
+    par Continuous audio and transcript events
+        loop While capture and speech connection are active
+            OS-->>App: Audio samples
+            App->>Speech: Serialized 100 ms PCM chunks
+            Speech-->>App: Partial / committed transcript events
+            App->>App: Update bounded history and pending batch
+        end
+    and Independent translation scheduling
+        loop While automatic translation is active
+            opt Changed batch, pacing allows, no text request in flight
+                App->>Text: HTTPS POST: segments + instructions + JSON Schema
+                Text-->>App: Complete JSON + usage / routing metadata
+                App->>App: Validate response and update history and subtitle bar
+            end
+        end
+    end
+    User->>App: Stop in either window
+    App->>Speech: Close socket
+    App->>App: Cancel text request and automatic scheduling
+    App->>OS: Stop capture

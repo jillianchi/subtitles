@@ -1,3 +1,9 @@
+## Fix sequence label and expose diagram sources
+
+Remove a semicolon that split a Mermaid sequence message into an invalid statement.
+Add editable .mmd sources and PNG export/embed instructions under docs/diagrams.
+Retain inline diagrams until exported assets exist. No runtime changes.
+
 ## Condense README
 
 Replace narrative paragraphs with short bullets and tables. Remove collective

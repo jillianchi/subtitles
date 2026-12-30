@@ -33,6 +33,8 @@ flowchart LR
     State -.->|Source transcript| UI
 ```
 
+[Editable Mermaid source](docs/diagrams/how-it-works.mmd)
+
 - **Speech:** persistent WebSocket to `elevenlabs/scribe-v2-realtime`; 100 ms audio
   chunks in, partial and committed transcripts out.
 - **Translation:** separate HTTPS requests to `nvidia/nemotron-3.5-lightning`;

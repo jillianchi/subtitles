@@ -99,7 +99,7 @@ sequenceDiagram
             opt Changed batch, pacing allows, no text request in flight
                 App->>Text: HTTPS POST: segments + instructions + JSON Schema
                 Text-->>App: Complete JSON + usage / routing metadata
-                App->>App: Validate response; update history and subtitle bar
+                App->>App: Validate response and update history and subtitle bar
             end
         end
     end
@@ -108,6 +108,8 @@ sequenceDiagram
     App->>App: Cancel text request and automatic scheduling
     App->>OS: Stop capture
 ```
+
+[Editable Mermaid source](diagrams/request-sequence.mmd)
 
 A speech failure stops automatic translation. A text failure disables automatic
 translation, but speech can remain connected. There are no automatic reconnects
