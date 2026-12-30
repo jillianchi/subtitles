@@ -34,13 +34,13 @@ and generation step between recognized speech and the English caption.
 | Capture | ScreenCaptureKit, scoped to one application, potentially including all its tabs/windows. No microphone capture or screen-image output. |
 | Audio transport | 16 kHz mono PCM16 little-endian; 100 ms / 3,200-byte chunks, base64-encoded in JSON WebSocket messages. |
 | Speech endpoint | `wss://openrouter.ai/api/alpha/realtime`, using the Scribe event protocol and provider voice activity detection (`commit_strategy=vad`). |
-| Speech model | `elevenlabs/scribe-v2-realtime`; optional experimental `elevenlabs/scribe-v3-live` with `diarize=true`. Language hint omitted for automatic detection. |
+| Speech model | `elevenlabs/scribe-v2-realtime`; optional experimental `elevenlabs/scribe-v3-live` with `diarize=true`. Source language defaults to Auto (hint omitted); explicit selection sends `language_code`, e.g. `zh` for Chinese. |
 | Translation endpoint | `POST https://openrouter.ai/api/v1/chat/completions`. |
 | Translation model | `nvidia/nemotron-3.5-lightning`; reasoning requested off, temperature 0, `max_tokens=1000`, nonstreaming response. |
 | Routing | Text provider chosen automatically with `require_parameters=true`; the native app does not pin a provider. Actual provider/model metadata is retained when returned. |
 | Scheduling | At least 1 s between text-request starts; one request in flight. Each batch contains the newest pending piece and up to two oldest distinct pending pieces. |
 | Input bounds | Automatic translation pieces: up to 220 characters each, up to 660 per batch. Manual snapshot path: up to 800 characters. These are character limits, not token limits. |
-| Output contract | Strict JSON Schema with a translation for every requested segment ID; local validation requires exact IDs, nonempty strings and `finish_reason=stop`. |
+| Output contract | Strict JSON Schema with a translation for every requested segment ID; local validation requires exact IDs, nonempty strings and `finish_reason=stop`, followed by a conservative local non-English-output check. |
 | State bounds | Up to 128 retained source segments / about 20,000 committed source characters, 256 history rows, and a 64-entry exact-source translation cache. |
 | Timeouts | 15 s speech connection timeout; 8 s automatic text requests, 30 s manual text requests. No app-imposed active-session timer or request-count cap. |
 | Subtitle bar | Resizable NSPanel, initially screen width minus 32 px and 96 px tall; minimum 320 × 76 px. Current text scales within 13–18 pt, previous text within 11–13 pt. Position and size are remembered. |
@@ -56,6 +56,21 @@ forbids assuming shared speakers or references between items. This bounds reques
 size but limits context-sensitive translation. English can change as recognition
 revises a partial transcript; the floating bar shows excerpts rather than a
 guaranteed complete sentence.
+
+Source language is remembered and can be changed only while capture/speech is
+stopped. The active requested language is shown in session status and copied
+diagnostics; this does not prove the service honored it. The upstream
+[Scribe realtime reference](https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime)
+documents `language_code` as a language hint, not a recognition-accuracy guarantee.
+
+Before accepting a translation, Apple's local NLLanguageRecognizer checks output
+with at least 45 letter characters. A non-English hypothesis with confidence
+at least 0.90 rejects the whole batch before display/cache. Short fragments and
+uncertain classifications pass through; quoted source terms may remain inside
+English. This heuristic can miss failures or reject valid mixed-language text.
+It does not validate ASR accuracy or repair a wrong source transcript. Rejection
+stops automatic translation without retry; speech can remain connected and the
+main window displays the error.
 
 ## Request sequence
 

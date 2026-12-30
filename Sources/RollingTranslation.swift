@@ -5,6 +5,7 @@ import Combine
 final class RollingTranslation: ObservableObject {
     @Published private(set) var isEnabled = true
     @Published private(set) var isSourceActive = false
+    @Published private(set) var hasFailed = false
     @Published private(set) var attempts = 0
     @Published private(set) var reportedCost = 0.0
     @Published private(set) var unreportedAttempts = 0
@@ -22,6 +23,7 @@ final class RollingTranslation: ObservableObject {
     func beginSession() {
         endSession()
         policy = RollingTranslationPolicy()
+        hasFailed = false
         attempts = 0
         reportedCost = 0
         unreportedAttempts = 0
@@ -46,6 +48,7 @@ final class RollingTranslation: ObservableObject {
         guard enabled != isEnabled else { return }
         isEnabled = enabled
         if enabled {
+            hasFailed = false
             policy.allowExplicitRetry()
             status = isSourceActive ? "Automatic English enabled." : "Automatic English enabled for the next session."
             startTimer()
@@ -126,6 +129,7 @@ final class RollingTranslation: ObservableObject {
             } else {
                 // Do not repeatedly spend against an auth, rate-limit or model failure.
                 self.isEnabled = false
+                self.hasFailed = true
                 self.haltAutomaticWork()
                 self.status = "Automatic English stopped after a failed request. See the translation status below; no automatic retry."
             }

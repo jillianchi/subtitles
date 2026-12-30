@@ -308,6 +308,7 @@ struct SpeechTestView: View {
     @State private var showDiagnostics = false
     @State private var showApps = false
     @AppStorage("Subtitles.Appearance") private var appearance = AppAppearance.system.rawValue
+    @AppStorage("Subtitles.SourceLanguage") private var sourceLanguage = SpeechSourceLanguage.automatic.rawValue
 
     private var pickerApplications: [SCRunningApplication] {
         return capture.applications.filter {
@@ -375,6 +376,13 @@ struct SpeechTestView: View {
                     Task { await capture.stop() }
                 }.disabled(capture.isBusy || (!capture.isCapturing && !transcription.isConnected && !transcription.isConnecting && !translation.isRequesting))
                 Menu {
+                    Picker("Source language", selection: $sourceLanguage) {
+                        ForEach(SpeechSourceLanguage.allCases, id: \.rawValue) { option in
+                            Text(option.title).tag(option.rawValue)
+                        }
+                    }.pickerStyle(.menu)
+                        .disabled(capture.isBusy || capture.isCapturing || transcription.isConnecting || transcription.isConnected)
+                    Divider()
                     Picker("Appearance", selection: $appearance) {
                         ForEach(AppAppearance.allCases, id: \.rawValue) { option in
                             Text(option.title).tag(option.rawValue)
@@ -405,7 +413,7 @@ struct SpeechTestView: View {
             HStack(spacing: 8) {
                 Circle().fill(transcription.isConnected ? Color.primary.opacity(0.85) : Color.secondary.opacity(0.4))
                     .frame(width: 5, height: 5)
-                Text(transcription.isConnected ? "Listening · charges apply" : (transcription.isConnecting ? "Connecting…" : (translation.isRequesting ? "Translating…" : "Not listening")))
+                Text(transcription.isConnected ? "Listening · \(transcription.requestedSourceLanguage?.title ?? "Auto") · charges apply" : (transcription.isConnecting ? "Connecting…" : (translation.isRequesting ? "Translating…" : "Not listening")))
                 Spacer()
                 if let started = transcription.sessionStartedAt {
                     Text(started, style: .timer).monospacedDigit()
@@ -416,10 +424,20 @@ struct SpeechTestView: View {
                 .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .help(capture.isCapturing || transcription.isConnecting ? transcription.status : capture.status)
+            if rolling.isSourceActive && rolling.hasFailed {
+                Text(translation.status)
+                    .font(.system(size: 11)).foregroundStyle(.orange).lineLimit(3).textSelection(.enabled)
+            }
             TranslationTestView(translation: translation, rolling: rolling, transcript: transcription.transcript)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .task { await capture.loadApplications() }
+        .task {
+            transcription.sourceLanguage = SpeechSourceLanguage(rawValue: sourceLanguage) ?? .automatic
+            await capture.loadApplications()
+        }
+        .onChange(of: sourceLanguage) { _, value in
+            transcription.sourceLanguage = SpeechSourceLanguage(rawValue: value) ?? .automatic
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await capture.loadApplications() }
         }

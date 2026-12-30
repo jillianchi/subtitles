@@ -23,9 +23,16 @@ the application playing audio, grant capture access if requested, then click
 when returning to the app, and when opening the picker. It shows a shortlist of
 running browsers, meeting apps and media players, rather than detecting audio activity.
 
-Drag the floating bar to move it; resize its edges to adjust its size and text.
+Drag the subtitle text area to move the floating bar; resize its edges to adjust its size and text.
 History opens the main window. Its **…** menu contains Fit to screen width and
-Hide subtitles. The main window supports Light, Dark and System appearance.
+Hide subtitles; the × button also hides the bar without ending the session.
+The main window supports Light, Dark and System appearance.
+
+For known-language clips, choose **gear → Source language → Chinese** (or another
+listed language) before Start. Auto is the default; the selection is remembered
+and locked during capture. A hint can help recognition, but cannot guarantee it.
+If English stops after a non-English response check, the main window shows the
+reason. Use Stop to end speech as well; no paid retry starts automatically.
 
 | Control | Effect |
 | --- | --- |

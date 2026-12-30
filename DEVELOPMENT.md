@@ -1,3 +1,27 @@
+## Source-language control, non-English response checks and overlay interaction — v0.13.0
+
+A user-reported Chinese-only public clip produced Dutch Original text; one English
+row copied the Dutch while another translated it. Root service/audio cause is
+not established; code inspection confirms default auto language detection and
+English target prompt. Add remembered Source language selector (Auto by default,
+explicit Chinese/English and other common languages), disabled during capture.
+Send language_code only for explicit selection; include requested language in
+status and timing diagnostics. Verify same clip with Chinese explicitly before
+claiming recognition fixed; no live inference was run during development.
+
+Add conservative local NLLanguageRecognizer check after exact-ID validation and
+before accepting/caching batch results. At least45letters and >=0.90 non-English
+confidence rejects the whole batch, retaining reported cost and using existing
+no-retry failure path. Short/ambiguous text can pass; false positives/mixed text
+remain possible. Clarify English-only prompt. Show translation-stop reason in
+main window while speech remains active; manually toggled English off has a
+separate informational status. No automatic model change, retry or ASR repair.
+
+Restore visible × (hide only), preserve minimal overflow, and overlay a native
+NSView drag surface on caption text using NSWindow.performDrag. Footer controls
+stay outside the drag surface; no display delay or font changes. Runtime mouse
+movement/resize and capture-language behavior require user review.
+
 ## White Dock icon with charcoal lines — v0.12.10
 
 User clarified icon polarity: white tile, dark charcoal outline and subtitle

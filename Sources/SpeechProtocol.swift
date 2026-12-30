@@ -41,6 +41,26 @@ enum LocalSpeechConfiguration {
     }
 }
 
+enum SpeechSourceLanguage: String, CaseIterable, Sendable {
+    case automatic = "auto", chinese = "zh", english = "en", japanese = "ja", korean = "ko"
+    case spanish = "es", french = "fr", german = "de", dutch = "nl", portuguese = "pt"
+
+    var title: String {
+        switch self {
+        case .automatic: "Auto"
+        case .chinese: "Chinese"
+        case .english: "English"
+        case .japanese: "Japanese"
+        case .korean: "Korean"
+        case .spanish: "Spanish"
+        case .french: "French"
+        case .german: "German"
+        case .dutch: "Dutch"
+        case .portuguese: "Portuguese"
+        }
+    }
+}
+
 enum ScribeWire {
     static let model = "elevenlabs/scribe-v3-live"
     static let baselineModel = "elevenlabs/scribe-v2-realtime"
@@ -49,13 +69,16 @@ enum ScribeWire {
 
     static var url: URL { url(speakerLabels: true) }
 
-    static func url(speakerLabels: Bool) -> URL {
+    static func url(speakerLabels: Bool, sourceLanguage: SpeechSourceLanguage = .automatic) -> URL {
         var components = URLComponents(string: "wss://openrouter.ai/api/alpha/realtime")!
         components.queryItems = [
             URLQueryItem(name: "model", value: speakerLabels ? model : baselineModel),
             URLQueryItem(name: "audio_format", value: "pcm_16000"),
             URLQueryItem(name: "commit_strategy", value: "vad"),
         ]
+        if sourceLanguage != .automatic {
+            components.queryItems?.append(URLQueryItem(name: "language_code", value: sourceLanguage.rawValue))
+        }
         if speakerLabels { components.queryItems?.append(URLQueryItem(name: "diarize", value: "true")) }
         return components.url!
     }

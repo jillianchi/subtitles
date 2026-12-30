@@ -94,19 +94,22 @@ struct FloatingCaptionView: View {
             let font = SubtitleBarLayout.fontSize(in: geometry.size)
             let previousFont = SubtitleBarLayout.previousFontSize(in: geometry.size)
             VStack(spacing: 3) {
-                Text(captions.presentation.current.flatMap { CaptionLayout.sections($0.text).dropLast().last }
-                     ?? CaptionLayout.sections(captions.presentation.previous).last ?? " ")
-                    .font(.system(size: previousFont))
-                    .foregroundStyle(.white.opacity(0.66)).lineLimit(1)
-                    .frame(maxWidth: .infinity).frame(height: previousFont * 1.25)
-                    .accessibilityLabel("Previous subtitle")
-                Text(captions.presentation.current.map { CaptionLayout.sections($0.text).last ?? $0.text }
-                     ?? "Waiting for speech…")
-                    .font(.system(size: font, weight: .medium)).foregroundStyle(.white)
-                    .multilineTextAlignment(.center).lineSpacing(1)
-                    .lineLimit(SubtitleBarLayout.currentLineCount(in: geometry.size))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel("Current subtitle; wording may change")
+                VStack(spacing: 3) {
+                    Text(captions.presentation.current.flatMap { CaptionLayout.sections($0.text).dropLast().last }
+                         ?? CaptionLayout.sections(captions.presentation.previous).last ?? " ")
+                        .font(.system(size: previousFont))
+                        .foregroundStyle(.white.opacity(0.66)).lineLimit(1)
+                        .frame(maxWidth: .infinity).frame(height: previousFont * 1.25)
+                        .accessibilityLabel("Previous subtitle")
+                    Text(captions.presentation.current.map { CaptionLayout.sections($0.text).last ?? $0.text }
+                         ?? "Waiting for speech…")
+                        .font(.system(size: font, weight: .medium)).foregroundStyle(.white)
+                        .multilineTextAlignment(.center).lineSpacing(1)
+                        .lineLimit(SubtitleBarLayout.currentLineCount(in: geometry.size))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityLabel("Current subtitle; wording may change")
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(SubtitleDragSurface().help("Drag to move subtitles"))
                 HStack(spacing: 10) {
                     Button { showSessionDetails = true } label: {
                         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -132,6 +135,8 @@ struct FloatingCaptionView: View {
                     } label: { Image(systemName: "ellipsis") }
                         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                         .help("More subtitle controls").accessibilityLabel("More subtitle controls")
+                    Button { captions.hide() } label: { Image(systemName: "xmark") }
+                        .help("Close subtitles; session continues").accessibilityLabel("Close subtitle window")
                 }.font(.system(size: 11)).foregroundStyle(.white.opacity(0.65)).buttonStyle(.plain)
             }
             .padding(.horizontal, 16).padding(.vertical, 6)
@@ -150,6 +155,20 @@ struct FloatingCaptionView: View {
             return "\(state) · \(String(format: "%02d:%02d", seconds / 60, seconds % 60)) · charges apply"
         }
         return captions.aiActive ? "AI running · charges apply" : "Stopped"
+    }
+}
+
+// Native dragging over caption text; the footer remains interactive.
+@MainActor
+private struct SubtitleDragSurface: NSViewRepresentable {
+    func makeNSView(context: Context) -> DragView { DragView() }
+    func updateNSView(_ nsView: DragView, context: Context) {}
+
+    final class DragView: NSView {
+        override var mouseDownCanMoveWindow: Bool { true }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+        override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
     }
 }
 

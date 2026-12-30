@@ -287,17 +287,67 @@ struct SpeechCoreChecks {
         precondition(automatic.attempts == 0) // launch/idle does not send anything
         automatic.beginSession()
         automatic.update(speech)
-        precondition(automatic.attempts == 1 && !automatic.isEnabled)
+        precondition(automatic.attempts == 1 && !automatic.isEnabled && automatic.hasFailed)
         automatic.update(speech)
         precondition(automatic.attempts == 1) // no failure retry loop
         automatic.endSession()
         automatic.setEnabled(true)
+        precondition(!automatic.hasFailed)
         automatic.update(speech)
         precondition(automatic.attempts == 1 && !automatic.isSourceActive)
         try checkSpeakerHistory()
+        try checkLanguageControls()
         checkCaptionLayout()
         try checkBatchFlow()
         print("Speech/translation checks passed, including latest-text scheduling during continuous updates, no overlap/repeated input, hour-long synthetic scheduling, bounded history, and failure/disconnect gating. No .env, audio capture or network used.")
+    }
+
+    static func checkLanguageControls() throws {
+        for speakers in [false, true] {
+            let automatic = URLComponents(url: ScribeWire.url(speakerLabels: speakers), resolvingAgainstBaseURL: false)!.queryItems!
+            precondition(!automatic.contains(where: { $0.name == "language_code" }))
+            for language in SpeechSourceLanguage.allCases where language != .automatic {
+                let url = ScribeWire.url(speakerLabels: speakers, sourceLanguage: language)
+                let query = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
+                precondition(query.filter { $0.name == "language_code" }.count == 1)
+                precondition(query.contains(URLQueryItem(name: "language_code", value: language.rawValue)))
+                precondition(query.contains(URLQueryItem(name: "diarize", value: "true")) == speakers)
+                precondition(url.host == "openrouter.ai" && url.scheme == "wss")
+            }
+        }
+        let dutch = "Als je mijn vorige video's bekijkt en nu kijkt, dan zul je merken dat ik de laatste tijd veel veranderd ben. En mijn gezicht is ook ronder geworden."
+        let english = "If you compare my earlier videos with this one, you will notice that I have changed quite a lot recently. My face is rounder too."
+        try TranslationLanguageCheck.validate(english)
+        try TranslationLanguageCheck.validate("AI in Chinese is 人工智能. 人工 means manual.")
+        try TranslationLanguageCheck.validate("The speaker uses 人工智能 to mean artificial intelligence, and explains that 人工 has a different meaning in another phrase.")
+        try TranslationLanguageCheck.validate("OpenRouter, Scribe, Nemotron") // Short names: no forced classification.
+        try TranslationLanguageCheck.validate("Ja.") // Short wrong-language fragments remain a known limitation.
+        func response(_ content: String) throws -> TranslationResponse {
+            try TranslationWire.response(JSONSerialization.data(withJSONObject: [
+                "choices": [["message": ["content": content], "finish_reason": "stop"]],
+                "usage": ["cost": 0.00001]
+            ]))
+        }
+        let manual = TranslationSnapshot(source: dutch, isProvisional: false, turnID: "manual")
+        let badManual = try response(dutch)
+        do {
+            _ = try badManual.completedTranslations(for: manual)
+            preconditionFailure("Long Dutch output accepted as English")
+        } catch TranslationFailure.nonEnglish(let language) { precondition(language == "nl") }
+        precondition(badManual.usage?.cost == 0.00001) // Retain reported cost even when rejected.
+        let batch = TranslationSnapshot(items: [
+            TranslationItem(id: "one", source: dutch, isProvisional: false),
+            TranslationItem(id: "two", source: "今天", isProvisional: true)
+        ])
+        let mixed = String(decoding: try JSONSerialization.data(withJSONObject: ["translations": ["one": dutch, "two": "Today"]]), as: UTF8.self)
+        do {
+            _ = try response(mixed).completedTranslations(for: batch)
+            preconditionFailure("Valid IDs allowed a non-English translation")
+        } catch TranslationFailure.nonEnglish { }
+        let good = String(decoding: try JSONSerialization.data(withJSONObject: ["translations": ["one": english, "two": "Today"]]), as: UTF8.self)
+        let accepted = try response(good).completedTranslations(for: batch)
+        precondition(accepted.count == 2)
+        print("Language controls passed: explicit/automatic speech query, Dutch response rejection before acceptance, valid English/source terms and retained cost. Offline fixtures only; recognition accuracy not measured.")
     }
 
     static func checkCaptionLayout() {

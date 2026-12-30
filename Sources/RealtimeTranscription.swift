@@ -24,6 +24,8 @@ final class RealtimeTranscription: ObservableObject {
     @Published private(set) var chunksSent = 0
     @Published private(set) var status = "Ready to transcribe."
     @Published var speakerLabels = false
+    @Published var sourceLanguage = SpeechSourceLanguage.automatic
+    @Published private(set) var requestedSourceLanguage: SpeechSourceLanguage?
     @Published private(set) var firstTextAfterAudioSeconds: Double?
     @Published private(set) var lastTextReceivedAt: Date?
     @Published private(set) var timing = SpeechTiming()
@@ -52,7 +54,8 @@ final class RealtimeTranscription: ObservableObject {
         isConnecting = true
         status = "Connecting to Scribe through OpenRouter…"
         let token = generation
-        var request = URLRequest(url: ScribeWire.url(speakerLabels: speakerLabels))
+        requestedSourceLanguage = sourceLanguage
+        var request = URLRequest(url: ScribeWire.url(speakerLabels: speakerLabels, sourceLanguage: sourceLanguage))
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
