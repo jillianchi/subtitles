@@ -51,7 +51,9 @@ This two-stage design makes recognition errors and translation errors easier to
 separate and lets each model be changed independently. Direct audio-to-English
 is another option with suitable models, but has not been evaluated here. The
 current design adds a text-generation step and carries recognition errors into
-translation; it is not a demonstrated latency or quality winner.
+translation; it is not a demonstrated latency or quality winner. The
+[architecture review](docs/ARCHITECTURE_DECISION.md) compares documented alternatives
+and prices; matched live-audio results are still pending.
 
 ## Why OpenRouter here
 

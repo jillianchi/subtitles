@@ -1,3 +1,9 @@
+## Review direct speech translation alternatives
+
+Document verified protocol restrictions, published modality-specific rates and
+pending matched audio comparison in docs/ARCHITECTURE_DECISION.md. Current cascade
+remains a working baseline, not a measured winner. No model/backend/runtime changes.
+
 ## Clarify the concurrent pipeline and transport choices
 
 Replace README's linear flow with a local/external component diagram; explain
