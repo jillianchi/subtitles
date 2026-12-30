@@ -13,25 +13,7 @@ ScreenCaptureKit and OpenRouter.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    subgraph Local[Native macOS app]
-        Capture[App audio capture]
-        State[Transcript state + scheduler]
-        Validate[Response validation]
-        UI[Subtitles + history]
-    end
-    subgraph Remote[External model services via OpenRouter]
-        Speech[Scribe speech recognition]
-        Text[Nemotron translation]
-    end
-    Capture -->|WebSocket: audio chunks| Speech
-    Speech -->|Partial and committed text| State
-    State -->|HTTPS POST: selected segments| Text
-    Text -->|JSON response| Validate
-    Validate -->|English by segment ID| UI
-    State -.->|Source transcript| UI
-```
+![How Subtitles works](docs/diagrams/how-it-works.png)
 
 [Editable Mermaid source](docs/diagrams/how-it-works.mmd)
 
