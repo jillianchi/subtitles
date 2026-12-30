@@ -38,9 +38,13 @@ reason. Use Stop to end speech as well; no paid retry starts automatically.
 | --- | --- |
 | Start | Connects speech recognition and begins capture; translation follows automatically when enabled. |
 | Stop, main window | Disconnects AI and stops local audio capture. |
-| Stop AI, floating bar | Disconnects speech and translation; local capture can remain running. |
+| Stop, floating bar | Same action as main-window Stop: disconnects AI and stops local audio capture. |
 | Hide subtitles | Hides the bar; capture and billing continue. |
 | Quit / close main window | Ends the app and its connections. |
+
+History remains visible after either Stop action. It is kept only in memory:
+starting a new speech session clears it, as does quitting. No per-session history
+folder or saved meeting archive is created.
 
 Quit before updating:
 

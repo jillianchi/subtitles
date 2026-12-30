@@ -4,7 +4,7 @@ Live English subtitles for audio playing in other Mac apps. A Swift macOS client
 using ScreenCaptureKit for capture and OpenRouter for speech recognition and
 translation.
 
-**v0.13.0 · Working prototype, tested with public audio on a Mac mini.**
+**v0.13.1 · Working prototype, tested with public audio on a Mac mini.**
 
 ## What works
 
@@ -96,7 +96,7 @@ wrong language, stop and set **gear → Source language** explicitly before rest
 
 Capture can include all tabs/windows of the selected app. Audio and transcript
 excerpts go to external model services; no recordings or transcripts are saved
-locally. Speech charges include connected silence. **Stop** in the main window
+locally. Speech charges include connected silence. **Stop** in either window
 ends capture and AI; hiding the bar does not. Work audio needs an approved
 model/provider and data-processing path.
 

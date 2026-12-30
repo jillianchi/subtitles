@@ -1,3 +1,20 @@
+## One full-session Stop action — v0.13.1
+
+The floating Stop AI previously disconnected model transports but left local
+capture running. User reasonably expected the same result as main-window Stop.
+Both controls now call AudioCapture.requestStop: synchronous model disconnect,
+then asynchronous capture.stop. Float enablement includes local capture state,
+so it can stop a leftover meter after AI has disconnected; busy state matches
+main control. Footer shows Stopping/Audio capture only instead of incorrectly
+implying full stop when capture remains. OS stop failures preserve capture state
+and allow retry, as before. Close/hide still affects only display.
+
+No persistence added: history stays after Stop and clears on the next successful
+speech-session start or quit. No transcript files. This fixes the known UI/action
+split; a report of new AI output after disconnect is not independently reproduced.
+Live capture-stop and button behavior need user validation; no paid/model/capture
+test is performed by this change.
+
 ## Source-language control, non-English response checks and overlay interaction — v0.13.0
 
 A user-reported Chinese-only public clip produced Dutch Original text; one English

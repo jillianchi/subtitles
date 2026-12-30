@@ -280,6 +280,13 @@ final class AudioCapture: ObservableObject {
         }
     }
 
+    // Both UI stop controls use this entry point: disconnect models immediately,
+    // then await the operating system's capture shutdown.
+    func requestStop() {
+        disconnectAI()
+        Task { await stop() }
+    }
+
     func disconnectAI() {
         transcription.stop()
         translation.cancel()
@@ -370,11 +377,7 @@ struct SpeechTestView: View {
                 Button("Start") { startSession() }
                     .buttonStyle(.borderedProminent)
                     .disabled(capture.isBusy || transcription.isConnected || transcription.isConnecting || capture.selectedPID == 0)
-                Button("Stop") {
-                    // Disconnect immediately, then stop local capture as well.
-                    capture.disconnectAI()
-                    Task { await capture.stop() }
-                }.disabled(capture.isBusy || (!capture.isCapturing && !transcription.isConnected && !transcription.isConnecting && !translation.isRequesting))
+                Button("Stop") { capture.requestStop() }.disabled(capture.isBusy || (!capture.isCapturing && !transcription.isConnected && !transcription.isConnecting && !translation.isRequesting))
                 Menu {
                     Picker("Source language", selection: $sourceLanguage) {
                         ForEach(SpeechSourceLanguage.allCases, id: \.rawValue) { option in

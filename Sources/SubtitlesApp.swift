@@ -28,7 +28,12 @@ struct SubtitlesView: View {
         .preferredColorScheme((AppAppearance(rawValue: appearance) ?? .system).colorScheme)
         .background(MainWindowRegistration(captions: captions))
         .sheet(isPresented: $showKey) { APIKeyView() }
-        .onAppear { captions.stopAI = { [weak capture] in capture?.disconnectAI() } }
+        .onAppear {
+            let controller = capture
+            captions.stopSession = { [weak controller] in controller?.requestStop() }
+        }
+        .onReceive(capture.$isCapturing) { captions.captureActive = $0 }
+        .onReceive(capture.$isBusy) { captions.isBusy = $0 }
         .onReceive(capture.rolling.$latestCaption) { captions.receive($0) }
         .onReceive(capture.transcription.$sessionStartedAt) { captions.sessionStartedAt = $0 }
         .onReceive(capture.transcription.$status) { captions.speechStatus = $0 }

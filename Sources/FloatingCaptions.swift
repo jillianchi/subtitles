@@ -5,6 +5,8 @@ import SwiftUI
 final class FloatingCaptions: ObservableObject {
     @Published private(set) var presentation = SubtitlePresentation()
     @Published var aiActive = false
+    @Published var captureActive = false
+    @Published var isBusy = false
     @Published var sessionStartedAt: Date?
     @Published var speechStatus = "Not listening. Press Start in the main window."
     @Published var englishStatus = "Automatic English has not started."
@@ -13,7 +15,7 @@ final class FloatingCaptions: ObservableObject {
     private var panel: NSPanel?
     private weak var mainWindow: NSWindow?
     private var closeObserver: NSObjectProtocol?
-    var stopAI: (() -> Void)?
+    var stopSession: (() -> Void)?
 
     func register(_ window: NSWindow) {
         guard mainWindow !== window else { return }
@@ -127,8 +129,9 @@ struct FloatingCaptionView: View {
                     Spacer()
                     Button { captions.showHistory() } label: { Image(systemName: "clock.arrow.circlepath") }
                         .help("Open history").accessibilityLabel("Open history")
-                    Button { captions.stopAI?() } label: { Image(systemName: "stop.fill") }
-                        .disabled(!captions.aiActive).help("Stop AI").accessibilityLabel("Stop AI")
+                    Button { captions.stopSession?() } label: { Image(systemName: "stop.fill") }
+                        .disabled(captions.isBusy || (!captions.aiActive && !captions.captureActive))
+                        .help("Stop session and audio capture").accessibilityLabel("Stop session")
                     Menu {
                         Button("Fit to screen width") { captions.fitToScreen() }
                         Button("Hide subtitles") { captions.hide() }
@@ -154,7 +157,9 @@ struct FloatingCaptionView: View {
             if compact { return "\(state) · charges apply" }
             return "\(state) · \(String(format: "%02d:%02d", seconds / 60, seconds % 60)) · charges apply"
         }
-        return captions.aiActive ? "AI running · charges apply" : "Stopped"
+        if captions.aiActive { return "AI running · charges apply" }
+        if captions.captureActive { return captions.isBusy ? "Stopping…" : "Audio capture only" }
+        return "Stopped"
     }
 }
 
