@@ -4,8 +4,8 @@
 
 ## Where OpenRouter helped
 
-This app needed two services: streaming speech recognition and short English
-translations. OpenRouter gave us one account and API key for both. The app sends
+The current implementation separates streaming speech recognition from short
+English translations. OpenRouter gave us one account and API key for both. The app sends
 Scribe-compatible WebSocket messages to the realtime endpoint and ordinary
 chat-completion requests to the text endpoint. No separate ElevenLabs or text
 hosting-provider credentials are configured in the client.

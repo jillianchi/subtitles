@@ -1,3 +1,11 @@
+## Defer direct-translation test pending deployment capabilities
+
+Retain the working cascade and record direct translation as a future test after
+the target gateway’s models, live-audio transport and incremental text support
+are confirmed. Current deployment remains OpenRouter; no other gateway integration
+is claimed. Compatibility is a deployment requirement, not evidence of superior
+latency, accuracy or total cost. No runtime changes.
+
 ## Review direct speech translation alternatives
 
 Document verified protocol restrictions, published modality-specific rates and

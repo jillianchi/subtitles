@@ -3,15 +3,15 @@
 # Speech translation architecture review
 
 Reviewed 30 December 2026. Status: capability and pricing review complete;
-matched live-audio comparison pending. No replacement model has been validated.
+matched live-audio comparison deferred until the deployment gateway’s supported
+models and protocols are established. No replacement model has been validated.
 
 ## Decision so far
 
-Keep Scribe → Nemotron as the working baseline while testing a text-output direct
-model. The baseline is justified by a working integration, incremental source
+Keep Scribe → Nemotron as the working baseline. Defer the direct-translation
+comparison until the target deployment gateway’s available capabilities are known. The baseline is justified by a working integration, incremental source
 transcripts, independently inspectable failures, and low published rates. It has
-not been justified as the lowest-latency or highest-quality design. The initial
-implementation did not compare architecture alternatives before committing to it.
+not been justified as the lowest-latency or highest-quality design. A matched comparison has not yet validated this architecture against a direct path.
 
 One model is not automatically cheaper than two. A suitable subtitle model must
 accept live audio, produce English text incrementally, keep listening through
@@ -27,10 +27,31 @@ catalog is insufficient evidence of that behavior.
 | OpenRouter Gemini 3.8 Live / 4 Live / Live 1 | Guide states audio-only replies, no output transcripts during alpha, and rejection of text-only output. | Exclude from this text-caption experiment under the current documented integration. Native Google capabilities do not imply equivalent OpenRouter support. |
 | OpenAI direct `gpt-realtime-translate` | Dedicated `/v1/realtime/translations` streams translated audio and transcript deltas while source audio is arriving. Input is 24 kHz PCM16 over WebSocket. | Strong functional comparator, but OpenRouter exposure is unverified and a direct-provider account/key would be needed. Output-audio suppression is not established; ignoring audio does not imply it is free. |
 
-The unauthenticated OpenRouter realtime catalog returned HTTP 401. Public model
-pages and protocol docs establish candidates, not access for the user's key.
-The public OpenRouter page for `openai/gpt-realtime-translate` returned 404; that
-is not proof the model is unavailable by every route.
+An authenticated OpenRouter catalog check returned 28 models and included Scribe
+v2 and GPT Realtime 2.1 Mini. The dedicated `gpt-realtime-translate` model was not
+listed for this key. The public OpenRouter model page also returned 404; neither
+observation establishes availability on a different gateway or account.
+
+## Deployment dependency
+
+A deployment gateway constrains both the models and the interfaces the app can
+use. Confirm these before selecting a replacement:
+
+- Approved model access, language coverage and data-processing requirements.
+- Live audio ingress: WebSocket support, authentication, audio formats and limits.
+- Incremental English text output during ongoing speech, including any turn or
+  silence requirements and whether audio generation is mandatory.
+- Usage reporting, pricing, connection limits and failure behavior.
+
+A gateway exposing chat completions alone is insufficient for either complete
+live-audio design unless recognition runs through another approved service.
+Separating recognition from text translation may permit independent substitution,
+but it does not guarantee that the current Scribe protocol is portable. The app
+currently integrates with OpenRouter; no other deployment gateway integration or
+model support has been verified.
+
+Gateway compatibility is a valid deployment requirement. It does not establish
+that the two-stage approach has better latency, quality or measured total cost.
 
 ## Published prices, not measured bills
 
@@ -60,7 +81,7 @@ baseline total would be $0.263488. This is arithmetic under a hypothetical workl
 not an estimate measured from this video or a typical meeting. It shows why the
 separate text stage need not dominate cost.
 
-## Matched audio comparison
+## Deferred test: matched audio comparison
 
 User-selected source: https://www.youtube.com/watch?v=v9wuyVvfGbc . Start with a
 60-second passage at 00:00–01:00. It includes introductions, a speaker change,
@@ -69,8 +90,11 @@ reference wording and approximate cue timings, not independently verified acoust
 word timings.
 The 00:00–01:00 excerpt has been extracted into a disposable local directory,
 along with publisher captions for review. A standalone replay probe compiles and
-reuses the native baseline scheduler. No audio has been sent: the CLI test
-credential is not yet accessible. No quality, latency or billed-cost result exists.
+reuses the native baseline scheduler. After credentials were configured, the
+catalog check succeeded. The replay executable was terminated before startup
+(exit 137; no event log created); the launch failure’s cause is unconfirmed.
+No test audio was sent and no paid model inference ran. The user deferred further
+execution. No quality, latency or billed-cost result exists.
 
 Replay the same decoded source at real-time speed for each path. Include silence
 and a pause/resume boundary; reset sessions between runs and repeat to expose

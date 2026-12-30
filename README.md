@@ -53,7 +53,8 @@ is another option with suitable models, but has not been evaluated here. The
 current design adds a text-generation step and carries recognition errors into
 translation; it is not a demonstrated latency or quality winner. The
 [architecture review](docs/ARCHITECTURE_DECISION.md) compares documented alternatives
-and prices; matched live-audio results are still pending.
+and prices. A direct-translation comparison remains planned, subject to the
+target deployment gateway’s available models and streaming interfaces.
 
 ## Why OpenRouter here
 
