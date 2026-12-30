@@ -298,14 +298,14 @@ struct AudioCaptureView: View {
     let configureKey: () -> Void
 
     var body: some View {
-        SpeechTestView(capture: capture, transcription: capture.transcription,
+        SessionControlsView(capture: capture, transcription: capture.transcription,
             translation: capture.translation, rolling: capture.rolling, configureKey: configureKey)
             .padding(12)
     }
 }
 
 @MainActor
-struct SpeechTestView: View {
+struct SessionControlsView: View {
     @ObservedObject var capture: AudioCapture
     @ObservedObject var transcription: RealtimeTranscription
     @ObservedObject var translation: TextTranslation
@@ -430,7 +430,7 @@ struct SpeechTestView: View {
                 Text(translation.status)
                     .font(.system(size: 11)).foregroundStyle(.orange).lineLimit(3).textSelection(.enabled)
             }
-            TranslationTestView(translation: translation, rolling: rolling, transcript: transcription.transcript)
+            ConversationHistoryView(translation: translation, rolling: rolling, transcript: transcription.transcript)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .task {
@@ -501,7 +501,7 @@ struct SpeechTestView: View {
                         }.font(.caption)
 
                         DisclosureGroup("Translation & manual tools") {
-                            TranslationTestView(translation: translation, rolling: rolling,
+                            ConversationHistoryView(translation: translation, rolling: rolling,
                                 transcript: transcription.transcript).diagnostics.padding(.top, 12)
                         }
                     }.padding(4)

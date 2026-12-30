@@ -1,7 +1,7 @@
 import SwiftUI
 
 @MainActor
-struct TranslationTestView: View {
+struct ConversationHistoryView: View {
     @ObservedObject var translation: TextTranslation
     @ObservedObject var rolling: RollingTranslation
     let transcript: TranscriptText

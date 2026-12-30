@@ -135,6 +135,6 @@ data-processing and model/provider path.
 | `RealtimeTranscription.swift`, `SpeechProtocol.swift` | WebSocket lifecycle, serialized sends and transcript event parsing. |
 | `ConversationHistory.swift`, `RollingTranslation*.swift` | Segment state, exact-source reuse, batch selection and request pacing. |
 | `TextTranslation.swift`, `TranslationProtocol.swift` | HTTP lifecycle, prompt/schema construction and response validation. |
-| `FloatingCaptions.swift`, `Subtitle*.swift`, `FollowingHistoryView.swift` | Overlay, presentation and stable history scrolling. |
+| `FloatingCaptions.swift`, `Subtitle*.swift`, `FollowingHistoryView.swift`, `ConversationHistoryView.swift` | Overlay, presentation and stable history scrolling. |
 | `AppCredentials.swift`, `APIKeyView.swift` | Keychain storage and local key setup. |
 | `Tools/GenerateIcon.swift`, `Tools/BundleMetadata.sh`, `build.sh` | Icon generation, bundle metadata cleanup and signing. |

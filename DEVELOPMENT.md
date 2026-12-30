@@ -1,3 +1,18 @@
+## Remove obsolete caption controls and prototype naming — v0.13.3
+
+Remove the unused hold/resume path from SubtitlePresentation, including pending
+caption storage and counters. The UI only offers immediate display now, so the
+model needs current and previous captions, same-segment replacement and duplicate
+suppression. Preserve checks for corrections, previous wording and reset state;
+remove checks for the retired hold behavior. Rename TranslationTestView and its
+source file to ConversationHistoryView to match its current history/diagnostics
+role, and SpeechTestView to SessionControlsView. No translation, credential,
+capture or display-pacing changes.
+
+Credential source review: native speech and text calls use login Keychain unless
+a nonempty OPENROUTER_API_KEY process environment variable overrides it. The app
+does not read .env; Python tools do. No real key or Keychain item was inspected.
+
 ## Fewer capture app-list queries — v0.13.2
 
 Remove app discovery on every window activation and immediately after a capture
