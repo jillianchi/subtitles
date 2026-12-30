@@ -33,27 +33,15 @@ ScreenCaptureKit and OpenRouter.
 - Source transcripts make recognition and translation errors easier to distinguish.
 - Either model can be replaced independently.
 - Tradeoff: another inference step, with recognition errors carried into English.
+- **Published cost, 30 Dec 2026:** Scribe $0.22/connected hour plus Nemotron
+  $0.05/M input and $0.16/M output tokens. Full session cost is unmeasured.
+- **Alternative:** direct speech translation could remove the text stage. The
+  tested OpenRouter catalog included a Realtime Mini candidate, but not OpenAI's
+  dedicated translator; the reviewed Gemini Live integration lacked text output.
+- **Status:** retain the working baseline; defer matched tests until deployment
+  gateway capabilities are known. No measured quality, latency or cost winner.
 
-Published USD rates, checked 30 December 2026:
-
-| Component or alternative | Rate |
-| --- | --- |
-| Scribe v2 through OpenRouter | $0.22/session-hour, including silence. |
-| Nemotron through OpenRouter | $0.05/M input tokens; $0.16/M output tokens. |
-| OpenAI dedicated realtime translator, direct API | $0.034/min ($2.04/hour). |
-
-- **Current cost:** Scribe connection time + translation tokens, including prompts
-  and revisions. Full session costs have not been measured.
-- **OpenRouter availability:** the tested account’s catalog included GPT Realtime
-  2.1 Mini, a text-output candidate, but not OpenAI’s dedicated realtime translator.
-  Continuous direct translation remains untested.
-- **Gemini Live:** OpenRouter’s documented integration currently lacks output
-  transcripts and rejects text-only replies.
-- **Decision:** retain the working pipeline. Direct translation remains a future
-  comparison, dependent on gateway capabilities. No measured latency, quality or
-  total-cost advantage established.
-
-[Pricing sources and architecture comparison](docs/ARCHITECTURE_DECISION.md)
+[Alternatives, pricing sources and planned comparison](docs/ARCHITECTURE.md#design-decision-transcribe-then-translate)
 
 ## Why OpenRouter
 

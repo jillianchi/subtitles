@@ -5,26 +5,9 @@
 The client owns capture, transcript state, request scheduling and presentation.
 There is no application backend, local inference server or model training step.
 
-```mermaid
-flowchart LR
-    A[Selected macOS app] --> B[ScreenCaptureKit audio]
-    B --> C[PCM conversion and bounded send queue]
-    C --> D[OpenRouter realtime / Scribe]
-    D --> E[Partial and committed transcript]
-    E --> F[History and translation scheduler]
-    F --> G[OpenRouter chat completions / Nemotron]
-    G --> H[Validated translations by segment ID]
-    H --> I[Floating subtitles]
-    H --> J[Scrollable history]
-```
-
 Capture runs on a serial queue. Complete audio chunks cross to the main actor,
 where a single sender feeds the WebSocket. The main actor also owns transcript
 state and translation scheduling. Network calls use async URLSession operations.
-
-Speech recognition and translation are separate calls so their failures, costs
-and latency can be inspected independently. The tradeoff is an additional network
-and generation step between recognized speech and the English caption.
 
 ## Technical specification
 
@@ -83,7 +66,7 @@ translation, but speech can remain connected. There are no automatic reconnects
 or paid retries; the user decides when to restart. Local cancellation cannot
 undo processing or charges already incurred at a provider.
 
-## Transport and alternative designs
+## Transport
 
 WebSocket is a persistent, bidirectional connection: the client sends audio
 while the service independently sends recognition events. The current translation
@@ -95,15 +78,6 @@ The sequence above shows two overlapping activities, not a recording followed by
 a translation phase. It abstracts scheduling: a transcript event need not produce
 an immediate text request, and recognition events need not align with individual
 audio chunks. Only one text request is in flight at a time.
-
-A direct speech-translation model can accept source audio and produce English
-text without a separate source-transcript request in the application. Some audio
-language models can also be instructed to translate. Audio input alone does not
-establish support for continuous streaming, incremental text or translation to a
-particular target language; those depend on the model and endpoint. No such path
-has been implemented or compared here. It could remove the explicit text stage,
-but model buffering, revision behavior, accuracy, observability and billing would
-still need measurement before claiming better performance.
 
 ## Data and credentials
 
@@ -122,6 +96,80 @@ On another Mac, configure credentials and grant capture permission there. The
 native app no longer reads the project's `.env` or needs that folder to run.
 The app is intended for public-audio testing; work-meeting use needs an approved
 data-processing and model/provider path.
+
+## Design decision: transcribe, then translate
+
+Reviewed 30 December 2026. Retain Scribe → Nemotron as the working baseline:
+
+- Incremental source text makes recognition and translation failures distinguishable.
+- Each stage can be evaluated or replaced independently; a new speech protocol
+  still needs an adapter.
+- Tradeoff: recognition errors propagate and text inference adds delay. No matched
+  comparison establishes this as the fastest, cheapest or most accurate design.
+
+### Direct speech translation alternatives
+
+| Candidate | Capability screen | Status |
+| --- | --- | --- |
+| OpenRouter `openai/gpt-realtime-2.1-mini`, OpenAI endpoint | Audio input and text replies documented; optional caller transcription is billed separately. | Candidate only. Continuous translation, response timing and quality remain untested. |
+| OpenRouter Gemini Live | Documented alpha integration requires audio output, lacks output transcripts and rejects text-only replies. | Unsuitable for this text-caption path under the reviewed integration. |
+| OpenAI direct `gpt-realtime-translate` | Dedicated `/v1/realtime/translations` streams translated audio and transcript deltas; 24 kHz PCM16 input. | Functional comparator requiring direct-provider access. Audio-output suppression is unverified. |
+
+The tested OpenRouter account returned 28 realtime models, including Scribe v2
+and GPT Realtime 2.1 Mini; the dedicated translator was absent. This is an
+account-specific catalog observation, not a universal availability claim.
+
+### Published cost
+
+USD rates checked on the review date; provider pricing and alpha support can change.
+
+| Component | Published rate |
+| --- | --- |
+| Scribe v2 through OpenRouter | $0.22/connected session-hour, including silence. |
+| Nemotron through OpenRouter | $0.05/M input text tokens; $0.16/M output text tokens. |
+| GPT Realtime 2.1 Mini through OpenRouter | $10/M uncached input audio tokens; $0.60/M input text; $2.40/M output text. Cache/audio-output rates are separate. |
+| Dedicated realtime translator, direct OpenAI | $0.034/min ($2.04/hour). |
+
+Baseline estimate, with connected hours H and total text input/output tokens I/O:
+
+`0.22 × H + 0.05 × I / 1,000,000 + 0.16 × O / 1,000,000`
+
+Count prompts, schemas, revised segments and unsuccessful calls. The displayed
+text-cost sum excludes speech and unreported charges; reconcile with Activity.
+As an illustration, repeating one historical $0.00001208 text request once per
+second would add about $0.0435/hour, or $0.2635/hour with Scribe. This is workload
+arithmetic, not a measured session bill. Direct token-priced audio needs actual
+usage; headline text rates cannot establish per-minute audio cost.
+
+### Deferred comparison
+
+Before choosing an internal deployment path, confirm approved models, language
+coverage, live-audio protocols, authentication and incremental English output.
+A text-only gateway would require a separate recognition path. On-device speech
+and translation remain alternatives to evaluate where supported.
+
+Matched audio testing is deferred pending those capabilities. No completed paid
+audio comparison or quality/latency winner exists. The prepared replay executable
+terminated before startup; the cause is unconfirmed and no test audio was sent.
+
+- Replay the same [public clip](https://www.youtube.com/watch?v=v9wuyVvfGbc),
+  00:00–01:00, at real-time speed; include silence and pause/resume, and repeat runs.
+- Record model/provider, request IDs, usage, failures and monotonic event times.
+- Measure first useful and stable English against annotated audio timestamps;
+  report median/tail delay and whether output waits for pauses.
+- Use blind bilingual review for meaning, omissions, negation, numbers, names,
+  terminology, revisions and continuity. Publisher captions are reference aids,
+  not verified acoustic word timings.
+- Compare actual cost per source minute, including silence, prompts, failures and
+  any generated audio. Include the current baseline in every comparison.
+
+Sources: [OpenRouter realtime](https://openrouter.ai/docs/guides/overview/multimodal/realtime),
+[Scribe pricing](https://openrouter.ai/elevenlabs/scribe-v2-realtime),
+[text model catalog](https://openrouter.ai/api/v1/models),
+[Realtime Mini pricing](https://openrouter.ai/openai/gpt-realtime-2.1-mini),
+[Gemini Live](https://openrouter.ai/google/gemini-4-live),
+[direct translation API](https://developers.openai.com/api/docs/guides/realtime-translation),
+[OpenAI pricing](https://developers.openai.com/api/docs/pricing).
 
 ## Source map
 

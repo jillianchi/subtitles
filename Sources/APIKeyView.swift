@@ -14,8 +14,6 @@ struct APIKeyView: View {
             SecureField("Paste your key", text: $key)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { save() }
-            Text("Already using .env? Copy its key here once, locally. Command-line tests can keep using .env.")
-                .font(.caption).foregroundStyle(.secondary)
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
             HStack {
                 Text("Saving makes no API request.").font(.caption).foregroundStyle(.secondary)

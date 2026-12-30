@@ -8,10 +8,6 @@ struct RollingTranslationPolicy {
     private var lastStarted: TimeInterval?
     private var lastRequested: TranslationSnapshot?
 
-    mutating func update(_ transcript: TranscriptText) {
-        latest = TranslationSnapshot(transcript: transcript)
-    }
-
     mutating func update(snapshot: TranslationSnapshot?) { latest = snapshot }
 
     mutating func next(at time: TimeInterval, requestInFlight: Bool) -> TranslationSnapshot? {

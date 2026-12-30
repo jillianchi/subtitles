@@ -67,8 +67,6 @@ enum ScribeWire {
     static let sampleRate = 16_000
     static let chunkBytes = 3_200 // 100ms of mono 16-bit PCM.
 
-    static var url: URL { url(speakerLabels: true) }
-
     static func url(speakerLabels: Bool, sourceLanguage: SpeechSourceLanguage = .automatic) -> URL {
         var components = URLComponents(string: "wss://openrouter.ai/api/alpha/realtime")!
         components.queryItems = [

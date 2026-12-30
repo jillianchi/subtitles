@@ -73,8 +73,8 @@ struct SpeechCoreChecks {
         precondition(object["sample_rate"] as? Int == 16_000)
         precondition(object["commit"] as? Bool == false)
         precondition(Data(base64Encoded: object["audio_base_64"] as! String) == silence)
-        precondition(ScribeWire.url.scheme == "wss" && ScribeWire.url.host == "openrouter.ai")
-        precondition(!ScribeWire.url.absoluteString.contains("Bearer"))
+        precondition(ScribeWire.url(speakerLabels: true).scheme == "wss" && ScribeWire.url(speakerLabels: true).host == "openrouter.ai")
+        precondition(!ScribeWire.url(speakerLabels: true).absoluteString.contains("Bearer"))
 
         let key = try LocalSpeechConfiguration.key(in: "# fictional only\nOPENROUTER_API_KEY='fictional-key'\n")
         precondition(key == "fictional-key")
@@ -210,11 +210,11 @@ struct SpeechCoreChecks {
         var speech = TranscriptText()
         precondition(rollingPolicy.next(at: 0, requestInFlight: false) == nil)
         try speech.apply(type: "partial_transcript", text: "我们需要")
-        rollingPolicy.update(speech)
+        rollingPolicy.update(snapshot: TranslationSnapshot(transcript: speech))
         precondition(rollingPolicy.next(at: 0, requestInFlight: false)?.source == "我们需要")
         for index in 1...9 {
             try speech.apply(type: "partial_transcript", text: "我们不需要\(index)")
-            rollingPolicy.update(speech)
+            rollingPolicy.update(snapshot: TranslationSnapshot(transcript: speech))
             precondition(rollingPolicy.next(at: Double(index) / 10, requestInFlight: false) == nil)
         }
         precondition(rollingPolicy.next(at: 0.999, requestInFlight: false) == nil)
@@ -338,9 +338,6 @@ struct SpeechCoreChecks {
         precondition(sections.count >= 6)
         precondition(sections[0] == "I am 1.6 meters tall.") // decimal isn't a sentence break
         precondition(sections.joined(separator: " ") == paragraph) // full history loses no words
-        let latest = CaptionLayout.latestSections(paragraph)
-        precondition(latest == ["I enjoy singing.", "Do you sing often?"])
-        precondition(!latest.joined().contains("Shanghai")) // live preview doesn't grow forever
         let noPunctuation = String(repeating: "word ", count: 150).trimmingCharacters(in: .whitespaces)
         let bounded = CaptionLayout.sections(noPunctuation)
         precondition(bounded.count > 1 && bounded.allSatisfy { $0.count <= CaptionLayout.maximumCharacters })
@@ -350,7 +347,7 @@ struct SpeechCoreChecks {
         precondition(CaptionLayout.sections(cjk).allSatisfy { $0.count <= CaptionLayout.maximumCharacters })
         precondition(CaptionLayout.sections("  \n  ").isEmpty)
         precondition(CaptionLayout.sections("We do not approve.").joined() == "We do not approve.")
-        print("Caption display checks passed: paragraph sentence breaks preserve decimals and words, latest preview stays short, and unpunctuated text remains bounded. Layout only; no speaker inference.")
+        print("Caption display checks passed: sentence breaks preserve decimals and words, and unpunctuated text remains bounded. Layout only; no speaker inference.")
     }
 
     static func checkBatchFlow() throws {
@@ -435,7 +432,7 @@ struct SpeechCoreChecks {
 
     static func checkSpeakerHistory() throws {
         func event(_ json: String) throws -> ScribeEvent { try ScribeWire.event(Data(json.utf8)) }
-        let options = URLComponents(url: ScribeWire.url, resolvingAgainstBaseURL: false)!.queryItems!
+        let options = URLComponents(url: ScribeWire.url(speakerLabels: true), resolvingAgainstBaseURL: false)!.queryItems!
         precondition(options.contains(URLQueryItem(name: "model", value: "elevenlabs/scribe-v3-live")))
         precondition(options.contains(URLQueryItem(name: "diarize", value: "true")))
         precondition(!ScribeWire.url(speakerLabels: false).absoluteString.contains("diarize"))
@@ -458,23 +455,23 @@ struct SpeechCoreChecks {
         history.update(transcript)
         precondition(transcript.committedSegments == 1 && transcript.partial == "下一句")
         precondition(history.entries.count == 3)
-        precondition(history.entries[0].turn.speakerLabel == "Speaker 1")
-        precondition(history.entries[1].turn.speakerLabel == "Speaker 2")
+        precondition(history.entries[0].turn.speaker == "speaker_0")
+        precondition(history.entries[1].turn.speaker == "speaker_1")
         precondition(history.entries[0].turn.timeLabel == "00:00")
-        precondition(history.nextSnapshot?.source == "下一句") // live before history
-        history.accept("Next sentence", for: history.nextSnapshot!)
-        precondition(history.nextSnapshot?.source == "可以。") // newest committed before older
+        precondition(history.nextBatch?.source == "下一句") // live before history
+        history.accept("Next sentence", for: history.nextBatch!)
+        precondition(history.nextBatch?.source == "可以。") // newest committed before older
         let first = history.entries[0].turn.snapshot
         history.accept("Hello.", for: first)
         precondition(history.entries[0].english == "Hello.")
-        precondition(history.nextSnapshot?.source == "可以。")
+        precondition(history.nextBatch?.source == "可以。")
         // A correction to speaker metadata must not discard a valid translation.
         try transcript.apply(event(#"{"message_type":"speakers_merged","from_speaker_id":"speaker_0","to_speaker_id":"speaker_2"}"#), receivedAt: 5)
         history.update(transcript)
-        precondition(history.entries[0].turn.speakerLabel == "Speaker 3" && history.entries[0].english == "Hello.")
+        precondition(history.entries[0].turn.speaker == "speaker_2" && history.entries[0].english == "Hello.")
         try transcript.apply(event(#"{"message_type":"speakers_merged","from_speaker_id":"speaker_2","to_speaker_id":"speaker_3"}"#), receivedAt: 5)
         history.update(transcript)
-        precondition(history.entries[0].turn.speakerLabel == "Speaker 4")
+        precondition(history.entries[0].turn.speaker == "speaker_3")
         // Changed source invalidates the old English, and a late result cannot attach.
         try transcript.apply(event(#"{"message_type":"diarized_transcript","segment_index":0,"text":"再见。可以。","words":[{"text":"再见。","speaker_id":"speaker_3"},{"text":"可以。","speaker_id":"speaker_1"}]}"#), receivedAt: 6)
         history.update(transcript)
@@ -495,7 +492,7 @@ struct SpeechCoreChecks {
         liveHistory.accept("We", for: draft.snapshot, requestedTurn: draft)
         precondition(liveHistory.entries[0].english == "We")
         precondition(liveHistory.entries[0].translatedTurn?.source == "我们")
-        precondition(liveHistory.nextSnapshot?.source == "我们不需要")
+        precondition(liveHistory.nextBatch?.source == "我们不需要")
         try live.apply(type: "committed_transcript", text: "我们不需要。")
         try live.apply(type: "partial_transcript", text: "另一个人")
         liveHistory.update(live)
@@ -521,7 +518,7 @@ struct SpeechCoreChecks {
         try unknown.apply(event(#"{"message_type":"partial_transcript","text":"不知道","words":[{"text":"不知道","speaker_id":null}]}"#), receivedAt: 0)
         var unknownHistory = ConversationHistory()
         unknownHistory.update(unknown)
-        precondition(unknownHistory.entries[0].turn.speakerLabel == "Unknown speaker")
+        precondition(unknownHistory.entries[0].turn.speaker == nil)
         for index in 0..<140 {
             try unknown.apply(ScribeEvent(message_type: "committed_transcript", text: "片段\(index)", segment_index: index), receivedAt: Double(index))
         }
@@ -545,14 +542,16 @@ struct SpeechCoreChecks {
         for second in stride(from: 0, through: 12, by: 2) {
             try text.apply(type: "partial_transcript", text: "最新内容\(second)")
             history.update(text)
-            policy.update(snapshot: history.nextSnapshot)
+            policy.update(snapshot: history.nextBatch)
             let selected = policy.next(at: Double(second), requestInFlight: false)!
             precondition(selected.source == "最新内容\(second)")
-            let turn = history.entries.last!.turn
-            history.accept("Latest \(second)", for: selected, requestedTurn: turn)
+            let requestedTurns = Dictionary(uniqueKeysWithValues: history.entries.map { ($0.id, $0.turn) })
+            for item in selected.items! {
+                history.accept("Translated: \(item.source)", for: item.snapshot, requestedTurn: requestedTurns[item.id])
+            }
         }
-        // When newer speech needs no request, old rows can still fill in.
-        precondition(history.nextSnapshot?.source == "旧内容11")
+        // Older rows are translated alongside live speech, before any pause.
+        precondition(history.nextBatch == nil && history.pendingCount == 0)
 
         var transition = TranscriptText()
         try transition.apply(type: "partial_transcript", text: "我们不需要。")
@@ -565,13 +564,13 @@ struct SpeechCoreChecks {
         // A late result survives the ID transition if and only if its source matches.
         transitionHistory.accept("We do not need it.", for: requested.snapshot, requestedTurn: requested)
         precondition(transitionHistory.entries[0].english == "We do not need it.")
-        precondition(transitionHistory.nextSnapshot == nil)
+        precondition(transitionHistory.nextBatch == nil)
         try transition.apply(ScribeEvent(message_type: "diarized_transcript", text: "我们不需要。", segment_index: 0,
             words: [ScribeWord(text: "我们不需要。", start: 0, speaker_id: "speaker_1")]), receivedAt: 1)
         transitionHistory.update(transition)
         precondition(transitionHistory.entries[0].english == "We do not need it.")
-        precondition(transitionHistory.entries[0].turn.speakerLabel == "Speaker 2")
-        precondition(transitionHistory.nextSnapshot == nil)
+        precondition(transitionHistory.entries[0].turn.speaker == "speaker_1")
+        precondition(transitionHistory.nextBatch == nil)
 
         // A result completed before commit is reusable too. Changed wording,
         // including a changed negation, must never inherit that translation.
@@ -579,14 +578,14 @@ struct SpeechCoreChecks {
         try early.apply(type: "partial_transcript", text: "我们需要。")
         var earlyHistory = ConversationHistory()
         earlyHistory.update(early)
-        earlyHistory.accept("We need it.", for: earlyHistory.nextSnapshot!)
+        earlyHistory.accept("We need it.", for: earlyHistory.nextBatch!)
         try early.apply(type: "committed_transcript", text: "我们需要。")
         earlyHistory.update(early)
         precondition(earlyHistory.entries[0].english == "We need it.")
         try early.apply(type: "committed_transcript", text: "我们不需要。")
         earlyHistory.update(early)
         precondition(earlyHistory.entries[1].english == nil)
-        precondition(earlyHistory.nextSnapshot?.source == "我们不需要。")
-        print("Live-priority regression checks passed: newest speech wins over a 12-row backlog, exact-source results survive commits, and changed negations are not reused.")
+        precondition(earlyHistory.nextBatch?.source == "我们不需要。")
+        print("Live-priority regression checks passed: newest speech stays first while batches drain a 12-row backlog, exact-source results survive commits, and changed negations are not reused.")
     }
 }

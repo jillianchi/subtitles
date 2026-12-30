@@ -24,10 +24,6 @@ enum CaptionLayout {
         return result
     }
 
-    static func latestSections(_ english: String) -> [String] {
-        Array(sections(english).suffix(2))
-    }
-
     private static func bounded(_ text: Substring) -> [String] {
         var remaining = text[...]
         var result: [String] = []

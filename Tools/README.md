@@ -30,8 +30,6 @@ This prompts for a hidden key and creates `Tools/.env` with owner-only access.
 It refuses to overwrite an existing file. `Tools/.env.example` documents the
 format; real `.env` files are ignored by Git. `OPENROUTER_API_KEY` in the process
 environment takes precedence. These tools do not read the app's Keychain entry.
-If you previously used a root-level `.env`, it is no longer loaded by the tools;
-configure them here with a current key. Existing credential files are left alone.
 
 Check realtime catalog access:
 

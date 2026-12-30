@@ -47,7 +47,7 @@ def fetch_catalog(key: str) -> list[dict]:
     request = urllib.request.Request(CATALOG_URL, headers={
         "Authorization": f"Bearer {key}",
         "Accept": "application/json",
-        "User-Agent": "ConversationCompanion-Learning/0.2",
+        "User-Agent": "Subtitles-CatalogCheck/1",
     })
     opener = urllib.request.build_opener(NoRedirects())
     with opener.open(request, timeout=20) as response:
@@ -105,7 +105,7 @@ def main() -> int:
         print("  " + identifier.replace(key, "[redacted]"))
     if not models:
         print("No realtime models were returned for this key.")
-    print("This checks catalog access only. A live session, Mandarin support, latency and cost still need testing.")
+    print("This checks catalog access only. A live session, language support, latency and cost still need testing.")
     return 0
 
 

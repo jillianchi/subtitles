@@ -89,7 +89,7 @@ def parse_response(payload):
 def send_request(payload, key):
     request = urllib.request.Request(URL, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"), headers={
         "Authorization": f"Bearer {key}", "Content-Type": "application/json",
-        "Accept": "application/json", "User-Agent": "ConversationCompanion-ManualPromptComparison/1",
+        "Accept": "application/json", "User-Agent": "Subtitles-PromptComparison/1",
     }, method="POST")
     opener = urllib.request.build_opener(NoRedirects())
     started = time.perf_counter()

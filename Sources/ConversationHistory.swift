@@ -7,15 +7,6 @@ struct ConversationTurn: Identifiable, Sendable, Equatable {
     let seconds: Double
     let hasAudioTime: Bool
     let isProvisional: Bool
-    let awaitingSpeakers: Bool
-
-    var speakerLabel: String {
-        guard let speaker else { return "Unknown speaker" }
-        if speaker.hasPrefix("speaker_"), let number = Int(speaker.dropFirst(8)), (0..<1000).contains(number) {
-            return "Speaker \(number + 1)"
-        }
-        return "Speaker · \(speaker)"
-    }
 
     var timeLabel: String {
         let value = Int(max(0, min(seconds.isFinite ? seconds : 0, 86_400)))
@@ -34,8 +25,8 @@ struct ConversationEntry: Identifiable, Sendable, Equatable {
     var id: String { turn.id }
 }
 
-// The audio service owns attribution. The translation model receives only the
-// exact text of a single row; it cannot invent speakers or real-world names.
+// The audio service owns attribution. Translation batches contain exact source
+// pieces; speaker metadata is never inferred from the English output.
 struct ConversationHistory {
     static let sourceChunkLimit = 220
     private(set) var entries: [ConversationEntry] = []
@@ -47,11 +38,11 @@ struct ConversationHistory {
         var turns = transcript.segments.flatMap { segment in
             Self.turns(id: segment.id, text: segment.text, words: segment.words,
                        receivedAt: segment.receivedAt, provisional: false,
-                       awaitingSpeakers: !segment.isDiarized, transcript: transcript)
+                       transcript: transcript)
         }
         turns += Self.turns(id: "live:\(transcript.committedSegments)", text: transcript.partial, words: transcript.partialWords,
                            receivedAt: transcript.partialReceivedAt, provisional: true,
-                           awaitingSpeakers: false, transcript: transcript)
+                           transcript: transcript)
         entries = turns.suffix(256).map { turn in
             // Exact source reuse survives live -> committed IDs and speaker
             // boundary changes. Never reuse a paraphrase or a text prefix.
@@ -67,12 +58,6 @@ struct ConversationHistory {
             }
             return ConversationEntry(turn: turn)
         }
-    }
-
-    var nextSnapshot: TranslationSnapshot? {
-        // Live captions must not queue behind old history. The newest pending
-        // row wins; older rows fill only while newer speech needs no request.
-        entries.last(where: { $0.english == nil || $0.translatedTurn?.source != $0.turn.source })?.turn.snapshot
     }
 
     var nextBatch: TranslationSnapshot? {
@@ -112,7 +97,7 @@ struct ConversationHistory {
     }
 
     private static func turns(id: String, text: String, words: [ScribeWord]?, receivedAt: Double,
-                              provisional: Bool, awaitingSpeakers: Bool, transcript: TranscriptText) -> [ConversationTurn] {
+                              provisional: Bool, transcript: TranscriptText) -> [ConversationTurn] {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
         var groups: [(offset: Int, text: String, speaker: String?, start: Double?)] = []
         // If word metadata doesn't cover the exact text, preserve all text with
@@ -152,8 +137,7 @@ struct ConversationHistory {
                 if !piece.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     result.append(ConversationTurn(id: "\(id):\(group.offset):\(chunk)", source: piece,
                         speaker: group.speaker, seconds: group.start ?? receivedAt,
-                        hasAudioTime: group.start != nil, isProvisional: provisional,
-                        awaitingSpeakers: awaitingSpeakers))
+                        hasAudioTime: group.start != nil, isProvisional: provisional))
                 }
                 chunk += 1
             }
