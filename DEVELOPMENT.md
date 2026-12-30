@@ -1,3 +1,9 @@
+## Condense README
+
+Replace narrative paragraphs with short bullets and tables. Remove collective
+pronouns and repeated explanations; retain costs, capability limits, setup and
+internal deployment checks. Documentation only.
+
 ## Explain the two-stage choice in the README
 
 Add dated public pricing and account-catalog findings after How it works, retaining
