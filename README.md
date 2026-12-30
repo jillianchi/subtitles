@@ -47,14 +47,34 @@ Capture and transcription continue while a translation request is in flight.
 There is no app backend or local model server. The
 [request sequence](docs/ARCHITECTURE.md#request-sequence) shows the concurrent paths.
 
-This two-stage design makes recognition errors and translation errors easier to
-separate and lets each model be changed independently. Direct audio-to-English
-is another option with suitable models, but has not been evaluated here. The
-current design adds a text-generation step and carries recognition errors into
-translation; it is not a demonstrated latency or quality winner. The
-[architecture review](docs/ARCHITECTURE_DECISION.md) compares documented alternatives
-and prices. A direct-translation comparison remains planned, subject to the
-target deployment gateway’s available models and streaming interfaces.
+## Why transcribe, then translate?
+
+Separate stages give us a source transcript to inspect, help distinguish recognition
+errors from translation errors, and allow either model to be replaced independently.
+The tradeoff is another inference step and recognition errors carrying into English.
+
+Published USD rates checked 30 December 2026:
+
+| Component or alternative | Rate |
+| --- | --- |
+| Scribe v2 through OpenRouter | $0.22 per connected session-hour, including silence. |
+| Nemotron translation through OpenRouter | $0.05 per million input tokens; $0.16 per million output tokens. |
+| OpenAI’s dedicated realtime translator, direct API | $0.034/minute ($2.04/hour); not listed in our OpenRouter account’s realtime catalog. |
+
+The current path costs Scribe session time **plus** all translation tokens, including
+prompts and revisions. These rates support a low-cost starting point; a complete
+session bill and a matched comparison have not been measured. Fewer models do not
+automatically mean a lower bill.
+
+Our OpenRouter catalog check included GPT Realtime 2.1 Mini, whose documented text
+replies make it a direct-translation candidate. Its continuous translation behavior
+is untested. OpenRouter’s documented Gemini Live integration currently lacks output
+transcripts and rejects text-only replies, so it does not fit this caption UI.
+
+We retain the working pipeline without claiming it wins on latency or quality.
+Direct translation remains a future test, subject to the deployment gateway’s
+available models and streaming interfaces. The [architecture review](docs/ARCHITECTURE_DECISION.md)
+contains pricing sources, capability checks and comparison criteria.
 
 ## Why OpenRouter here
 
@@ -99,6 +119,20 @@ change and recognition errors carry through. Language detection and optional
 speaker labels depend on service support. History is in memory, not a meeting
 archive. Wider distribution still needs signing/notarization and broader testing.
 
+## Before internal deployment
+
+- Test on-device recognition and translation for the required language pairs on
+  managed Macs, comparing quality and latency with the current hosted path.
+- If hosted inference is needed, validate the approved gateway’s model access,
+  live-audio support, authentication and data handling. Streaming text responses
+  alone do not establish live-audio compatibility.
+- Confirm ownership, participant notice/consent and required privacy/security
+  reviews. Use the approved managed distribution route with signed/notarized
+  builds before broader sharing.
+
+The current prototype uses OpenRouter; on-device inference and an internal gateway
+integration have not been implemented or validated.
+
 ## Try it
 
 Requires macOS 14+, compatible Xcode Command Line Tools and an OpenRouter key
@@ -129,5 +163,4 @@ model/provider and data-processing path.
 - [Architecture, specs and request sequence](docs/ARCHITECTURE.md)
 - [Engineering iterations, evaluation and cost](docs/ENGINEERING.md)
 - [Setup, controls, signing and offline checks](docs/SETUP.md)
-
 - [Optional Python utilities: catalog checks and prompt comparisons](Tools/README.md)

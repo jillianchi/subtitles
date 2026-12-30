@@ -1,3 +1,10 @@
+## Explain the two-stage choice in the README
+
+Add dated public pricing and account-catalog findings after How it works, retaining
+limits on unmeasured cost/latency claims. Add short internal deployment next steps
+covering on-device evaluation, gateway capability checks and managed distribution.
+No internal links or implementation claims; no runtime changes.
+
 ## Defer direct-translation test pending deployment capabilities
 
 Retain the working cascade and record direct translation as a future test after
