@@ -18,21 +18,40 @@ translation.
 
 ```mermaid
 flowchart LR
-    A[App audio] --> B[ScreenCaptureKit]
-    B --> C[OpenRouter / Scribe]
-    C --> D[Transcript + scheduler]
-    D --> E[OpenRouter / Nemotron]
-    E --> F[Subtitles + history]
+    subgraph Local[Native macOS app]
+        Capture[App audio capture]
+        State[Transcript state + scheduler]
+        Validate[Response validation]
+        UI[Subtitles + history]
+    end
+    subgraph Remote[External model services via OpenRouter]
+        Speech[Scribe speech recognition]
+        Text[Nemotron translation]
+    end
+    Capture -->|WebSocket: audio chunks| Speech
+    Speech -->|Partial and committed text| State
+    State -->|HTTPS POST: selected segments| Text
+    Text -->|JSON response| Validate
+    Validate -->|English by segment ID| UI
+    State -.->|Source transcript| UI
 ```
 
-Speech streams over WebSocket to `elevenlabs/scribe-v2-realtime`. Changed
-transcript segments are translated by `nvidia/nemotron-3.5-lightning` through chat
-completions, with reasoning requested off and a validated JSON response keyed by
-segment ID. Text-provider routing is automatic. The client manages state and
-scheduling; there is no app backend or local model server.
+The app keeps a WebSocket connection open to `elevenlabs/scribe-v2-realtime`,
+sending 100 ms audio chunks and receiving transcript updates as speech continues.
+A scheduler translates changed segments using separate HTTPS requests to
+`nvidia/nemotron-3.5-lightning`. Each translation returns a complete JSON response;
+the client validates it before updating captions and history. Reasoning is
+requested off and text-provider routing is automatic.
 
-Separating recognition and translation makes each stage easier to inspect and
-change, at the cost of another inference step before English appears.
+Capture and transcription continue while a translation request is in flight.
+There is no app backend or local model server. The
+[request sequence](docs/ARCHITECTURE.md#request-sequence) shows the concurrent paths.
+
+This two-stage design makes recognition errors and translation errors easier to
+separate and lets each model be changed independently. Direct audio-to-English
+is another option with suitable models, but has not been evaluated here. The
+current design adds a text-generation step and carries recognition errors into
+translation; it is not a demonstrated latency or quality winner.
 
 ## Why OpenRouter here
 

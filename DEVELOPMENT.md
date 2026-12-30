@@ -1,3 +1,12 @@
+## Clarify the concurrent pipeline and transport choices
+
+Replace README's linear flow with a local/external component diagram; explain
+continuous bidirectional speech WebSocket and separate nonstreaming HTTPS text
+requests. Link the detailed request sequence, updated with parallel speech and
+translation loops. Document direct audio-to-English as an unevaluated alternative,
+not a limitation of all speech APIs or a proven faster path. No runtime/model or
+credential changes; no app rebuild needed.
+
 ## Separate optional Python utilities from native app setup
 
 Move catalog checks, prompt comparison, credential setup and .env.example into

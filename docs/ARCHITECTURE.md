@@ -87,18 +87,23 @@ sequenceDiagram
     App->>Speech: Authenticate WebSocket
     Speech-->>App: session_started
     App->>OS: Start selected-app audio capture
-    loop While capture and speech connection are active
-        OS-->>App: Audio samples
-        App->>Speech: Serialized 100 ms PCM chunks
-        Speech-->>App: Partial / committed transcript events
-        App->>App: Update bounded history and pending batch
-        opt Changed batch, translation enabled, pacing allows, no request in flight
-            App->>Text: Transcript segments + instructions + JSON Schema
-            Text-->>App: Translation map + usage / routing metadata
-            App->>App: Validate IDs and completion; update history and subtitle bar
+    par Continuous audio and transcript events
+        loop While capture and speech connection are active
+            OS-->>App: Audio samples
+            App->>Speech: Serialized 100 ms PCM chunks
+            Speech-->>App: Partial / committed transcript events
+            App->>App: Update bounded history and pending batch
+        end
+    and Independent translation scheduling
+        loop While automatic translation is active
+            opt Changed batch, pacing allows, no text request in flight
+                App->>Text: HTTPS POST: segments + instructions + JSON Schema
+                Text-->>App: Complete JSON + usage / routing metadata
+                App->>App: Validate response; update history and subtitle bar
+            end
         end
     end
-    User->>App: Stop in main window
+    User->>App: Stop in either window
     App->>Speech: Close socket
     App->>App: Cancel text request and automatic scheduling
     App->>OS: Stop capture
@@ -108,6 +113,28 @@ A speech failure stops automatic translation. A text failure disables automatic
 translation, but speech can remain connected. There are no automatic reconnects
 or paid retries; the user decides when to restart. Local cancellation cannot
 undo processing or charges already incurred at a provider.
+
+## Transport and alternative designs
+
+WebSocket is a persistent, bidirectional connection: the client sends audio
+while the service independently sends recognition events. The current translation
+path instead uses an HTTPS POST and one complete JSON response per batch. REST is
+an API design style rather than the opposite of streaming; HTTP APIs can also
+stream responses. The app's text path currently requests nonstreaming output.
+
+The sequence above shows two overlapping activities, not a recording followed by
+a translation phase. It abstracts scheduling: a transcript event need not produce
+an immediate text request, and recognition events need not align with individual
+audio chunks. Only one text request is in flight at a time.
+
+A direct speech-translation model can accept source audio and produce English
+text without a separate source-transcript request in the application. Some audio
+language models can also be instructed to translate. Audio input alone does not
+establish support for continuous streaming, incremental text or translation to a
+particular target language; those depend on the model and endpoint. No such path
+has been implemented or compared here. It could remove the explicit text stage,
+but model buffering, revision behavior, accuracy, observability and billing would
+still need measurement before claiming better performance.
 
 ## Data and credentials
 
