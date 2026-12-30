@@ -63,8 +63,14 @@ separate text stage need not dominate cost.
 ## Matched audio comparison
 
 User-selected source: https://www.youtube.com/watch?v=v9wuyVvfGbc . Start with a
-60-second passage containing speech; document the exact timestamps once inspected.
-No audio has been fetched or sent for this review.
+60-second passage at 00:00–01:00. It includes introductions, a speaker change,
+code-switching and a question/answer exchange. Publisher captions provide
+reference wording and approximate cue timings, not independently verified acoustic
+word timings.
+The 00:00–01:00 excerpt has been extracted into a disposable local directory,
+along with publisher captions for review. A standalone replay probe compiles and
+reuses the native baseline scheduler. No audio has been sent: the CLI test
+credential is not yet accessible. No quality, latency or billed-cost result exists.
 
 Replay the same decoded source at real-time speed for each path. Include silence
 and a pause/resume boundary; reset sessions between runs and repeat to expose
