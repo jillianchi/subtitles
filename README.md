@@ -28,7 +28,7 @@ ScreenCaptureKit and OpenRouter.
 
 [Detailed request sequence](docs/ARCHITECTURE.md#request-sequence)
 
-## Why transcribe, then translate?
+## Why transcribe then translate
 
 - Source transcripts make recognition and translation errors easier to distinguish.
 - Either model can be replaced independently.
